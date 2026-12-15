@@ -35,13 +35,12 @@
     refreshFairness
   };
 
-  const tools = {
-    raffle: window.createRaffleTool(ctxApp),
-    coin: window.createCoinTool(ctxApp),
-    dice: window.createDiceTool(ctxApp),
-    bingo: window.createBingoTool(ctxApp),
-    teams: window.createTeamsTool(ctxApp)
-  };
+  const tools = {};
+  tools.raffle = window.createRaffleTool(ctxApp);
+  tools.coin = window.createCoinTool(ctxApp);
+  tools.dice = window.createDiceTool(ctxApp);
+  tools.bingo = window.createBingoTool(ctxApp);
+  tools.teams = window.createTeamsTool(ctxApp);
 
   function setBusy(nextBusy) {
     busy = nextBusy;
