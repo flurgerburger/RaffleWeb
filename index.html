@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,6 +16,7 @@
   <script defer src="js/teams.js"></script>
   <script defer src="js/app.js"></script>
 </head>
+
 <body>
   <div class="app">
     <header class="topbar">
@@ -25,13 +27,16 @@
         </div>
 
         <div class="header-utils">
-          <button type="button" id="sound-toggle-btn" class="btn-secondary btn-sm" aria-pressed="false">Sound: Off</button>
-          <button type="button" id="help-btn" class="btn-secondary btn-sm" aria-label="Open quick tour" title="Help / Quick Tour">?</button>
+          <button type="button" id="sound-toggle-btn" class="btn-secondary btn-sm" aria-pressed="false">Sound:
+            Off</button>
+          <button type="button" id="help-btn" class="btn-secondary btn-sm" aria-label="Open quick tour"
+            title="Help / Quick Tour">?</button>
         </div>
       </div>
 
       <nav class="nav-tabs" role="tablist" aria-label="Tools">
-        <button type="button" class="nav-tab is-active" data-tool="raffle" role="tab" aria-selected="true">Raffle / Decider</button>
+        <button type="button" class="nav-tab is-active" data-tool="raffle" role="tab" aria-selected="true">Raffle /
+          Decider</button>
         <button type="button" class="nav-tab" data-tool="coin" role="tab" aria-selected="false">Coin Toss</button>
         <button type="button" class="nav-tab" data-tool="dice" role="tab" aria-selected="false">Dice Roller</button>
         <button type="button" class="nav-tab" data-tool="bingo" role="tab" aria-selected="false">Number Caller</button>
@@ -47,15 +52,13 @@
             <div class="card raffle-inputs">
               <div class="field">
                 <label class="label" for="entries-input">Participants / Items</label>
-                <textarea
-                  id="entries-input"
-                  class="textarea"
-                  placeholder="Paste comma- or newline-separated entries, or a single number N"
-                  spellcheck="false"
-                  autocomplete="off"
-                ></textarea>
+                <textarea id="entries-input" class="textarea"
+                  placeholder="Paste comma- or newline-separated entries, or a single number N" spellcheck="false"
+                  autocomplete="off"></textarea>
                 <p class="hint">Commas, new lines, or a single number N (1 through N).</p>
               </div>
+
+              <button type="button" id="raffle-clear-input-btn" class="btn-secondary btn-sm" disabled>Reset List</button>
 
               <div class="pool-box">
                 <div class="pool-header">
@@ -69,9 +72,12 @@
             <div class="card stage-card">
               <div class="stage-top-row">
                 <div class="sub-tabs" role="tablist" aria-label="Raffle animation mode">
-                  <button type="button" class="sub-tab is-active" data-raffle-mode="wheel" role="tab" aria-selected="true">Wheel</button>
-                  <button type="button" class="sub-tab" data-raffle-mode="slot" role="tab" aria-selected="false">Slot</button>
-                  <button type="button" class="sub-tab" data-raffle-mode="card" role="tab" aria-selected="false">Card Draw</button>
+                  <button type="button" class="sub-tab is-active" data-raffle-mode="wheel" role="tab"
+                    aria-selected="true">Wheel</button>
+                  <button type="button" class="sub-tab" data-raffle-mode="slot" role="tab"
+                    aria-selected="false">Slot</button>
+                  <button type="button" class="sub-tab" data-raffle-mode="card" role="tab" aria-selected="false">Card
+                    Draw</button>
                 </div>
 
                 <div class="multi-draw-controls">
@@ -106,15 +112,10 @@
               </div>
 
               <div class="stage-actions">
-                <button
-                  type="button"
-                  id="raffle-reset-btn"
-                  class="btn-secondary btn-icon"
-                  aria-label="Reset raffle pool"
-                  title="Reset Pool"
-                  disabled
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button type="button" id="raffle-reset-btn" class="btn-secondary btn-icon"
+                  aria-label="Reset raffle pool" title="Reset Pool" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                     <path d="M3 3v5h5" />
                   </svg>
@@ -126,7 +127,8 @@
                 <span class="winner-banner-label">Selected Winner</span>
                 <span id="winner-banner-value" class="winner-banner-value"></span>
                 <div class="winner-banner-actions">
-                  <button type="button" id="remove-winner-keep-btn" class="btn-secondary btn-sm">Remove Winner &amp; Keep Open</button>
+                  <button type="button" id="remove-winner-keep-btn" class="btn-secondary btn-sm">Remove Winner &amp;
+                    Keep Open</button>
                 </div>
               </div>
             </div>
@@ -169,15 +171,16 @@
                 <button type="button" class="pill-btn is-active" data-die="20">d20</button>
               </div>
 
-              <label class="inline-field">
-                <span class="label">Custom d</span>
-                <input type="number" id="dice-custom" class="num-input" min="2" max="10000" placeholder="N" />
-              </label>
+              <button type="button" id="dice-open-custom-btn" class="btn-secondary btn-sm">+ Custom Die</button>
 
-              <label class="inline-field">
-                <span class="label">Qty</span>
-                <input type="number" id="dice-qty" class="num-input" min="1" max="20" value="1" />
-              </label>
+              <div class="inline-field">
+                <label class="label" for="dice-qty">Qty</label>
+                <button type="button" id="dice-qty-dec" class="btn-secondary btn-sm"
+                  aria-label="Decrease dice quantity">−</button>
+                <input type="number" id="dice-qty" class="num-input" min="1" max="50" value="1" />
+                <button type="button" id="dice-qty-inc" class="btn-secondary btn-sm"
+                  aria-label="Increase dice quantity">+</button>
+              </div>
 
               <label class="inline-field">
                 <span class="label">Mod</span>
@@ -238,8 +241,10 @@
               <span id="bingo-remaining" class="bingo-remaining">75 / 75 remaining</span>
 
               <div class="stage-actions">
-                <button type="button" id="bingo-reset-btn" class="btn-secondary btn-icon" aria-label="Reset number pool" title="Reset Pool">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button type="button" id="bingo-reset-btn" class="btn-secondary btn-icon" aria-label="Reset number pool"
+                  title="Reset Pool">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                     <path d="M3 3v5h5" />
                   </svg>
@@ -258,13 +263,8 @@
             <div class="card raffle-inputs">
               <div class="field">
                 <label class="label" for="teams-input">Names</label>
-                <textarea
-                  id="teams-input"
-                  class="textarea"
-                  placeholder="Paste comma- or newline-separated names"
-                  spellcheck="false"
-                  autocomplete="off"
-                ></textarea>
+                <textarea id="teams-input" class="textarea" placeholder="Paste comma- or newline-separated names"
+                  spellcheck="false" autocomplete="off"></textarea>
               </div>
 
               <div class="pill-group" role="group" aria-label="Split mode">
@@ -296,8 +296,10 @@
           </div>
 
           <div class="history-scope-tabs" role="tablist" aria-label="History scope">
-            <button type="button" class="history-scope-tab is-active" data-history-scope="current" role="tab" aria-selected="true">Current Tab</button>
-            <button type="button" class="history-scope-tab" data-history-scope="all" role="tab" aria-selected="false">All Session</button>
+            <button type="button" class="history-scope-tab is-active" data-history-scope="current" role="tab"
+              aria-selected="true">Current Tab</button>
+            <button type="button" class="history-scope-tab" data-history-scope="all" role="tab"
+              aria-selected="false">All Session</button>
           </div>
 
           <div class="history-controls">
@@ -322,6 +324,36 @@
     </div>
   </div>
 
+  <!-- CUSTOM DIE BUILDER MODAL -->
+  <div id="custom-die-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="custom-die-title">
+    <div class="custom-die-modal">
+      <div class="custom-die-header">
+        <h2 id="custom-die-title" class="tour-title">Custom Die Builder</h2>
+        <span class="hint">Set face count &amp; customize each face value</span>
+      </div>
+
+      <div class="custom-die-row">
+        <label class="inline-field">
+          <span class="label">Name</span>
+          <input type="text" id="custom-die-name" class="expr-input" placeholder="e.g. Loaded d6" maxlength="20" />
+        </label>
+        <label class="inline-field">
+          <span class="label">Faces</span>
+          <input type="number" id="custom-die-faces-count" class="num-input" min="2" max="100" value="6" />
+        </label>
+        <button type="button" id="custom-die-fill-btn" class="btn-secondary btn-sm">1..N</button>
+        <button type="button" id="custom-die-shuffle-btn" class="btn-secondary btn-sm">Shuffle</button>
+      </div>
+
+      <div id="custom-die-faces-grid" class="faces-grid"></div>
+
+      <div class="tour-actions">
+        <button type="button" id="custom-die-cancel-btn" class="btn-secondary btn-sm">Cancel</button>
+        <button type="button" id="custom-die-save-btn" class="btn-primary btn-sm">Save Custom Die</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ONBOARDING TOUR MODAL -->
   <div id="tour-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tour-title">
     <div class="tour-modal">
@@ -337,4 +369,5 @@
     </div>
   </div>
 </body>
+
 </html>

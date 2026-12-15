@@ -1,21 +1,21 @@
 window.initOnboardingTour = function initOnboardingTour(helpBtn) {
-  const STORAGE_KEY = "coinflip_tour_seen";
+  const STORAGE_KEY = "coinflip_tour_seen_v2";
   const STEPS = [
     {
-      title: "1. Mode Switcher",
-      desc: "Switch cleanly between Raffle / Decider (Wheel, Slot, Card Draw), Coin Toss, D&D Dice Roller, Number Caller, and Team Splitter from the top navigation bar."
+      title: "1. Multi-Tool Switcher",
+      desc: "Switch between Raffle / Decider (Wheel, Slot, Card Draw), Coin Toss, D&D Dice Roller, Number Caller, and Team Splitter from the top bar."
     },
     {
-      title: "2. Adding & Managing Entries",
-      desc: "Paste comma- or newline-separated names, or type a single number like 50 to generate 1–50. You can also pause/bench individual entries without deleting them."
+      title: "2. Raffle Pool, Reset & Sequential Draw K",
+      desc: "Paste comma/newline entries or a number N, pause entries without deleting, use 'Reset List' to start fresh, or set Draw K > 1 for suspenseful back-to-back winner draws."
     },
     {
-      title: "3. Spin / Draw & Instant Removal",
-      desc: "Run a draw and use 'Remove Winner & Keep Open' directly in the winner banner, or 'Undo Last Removal' to restore any accidentally removed entry."
+      title: "3. Custom Dice, Qty & Advantage",
+      desc: "Roll multiple dice with − / +, toggle Advantage/Disadvantage (Normal restores your previous Qty), type notation like 2d6+3, or open '+ Custom Die' to customize individual faces and weights."
     },
     {
       title: "4. Dual History, Fairness & Export",
-      desc: "Toggle between Current Tab and All Session history, inspect live probability odds in Fairness & Stats, and Export or Import your session anytime."
+      desc: "Toggle Current Tab vs. All Session audit-stamped history, restore entries with 'Undo Last Removal', inspect live odds in Fairness & Stats, or Export/Import your session."
     }
   ];
 
