@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CoinFlip</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230F0F12' stroke='%2327272F' stroke-width='3'/%3E%3Ctext x='15' y='41' font-family='system-ui,sans-serif' font-size='28' font-weight='700' fill='%23F4F4F6'%3EC%3C/text%3E%3Ctext x='34' y='41' font-family='system-ui,sans-serif' font-size='28' font-weight='700' fill='%23E11D48'%3EF%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/utils.js"></script>
   <script defer src="js/sound.js"></script>
@@ -21,9 +22,17 @@
   <div class="app">
     <header class="topbar">
       <div class="brand-row">
-        <div class="brand">
-          <h1 class="brand-title">Coin<span>Flip</span></h1>
-          <p class="brand-subtitle">Randomizer &amp; Probability Toolkit</p>
+        <div class="brand-identity">
+          <svg class="brand-logo" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="24" cy="24" r="22" fill="#0F0F12" stroke="#27272F" stroke-width="2" />
+            <circle cx="24" cy="24" r="18.5" stroke="#E11D48" stroke-opacity="0.45" stroke-width="1" />
+            <path d="M22 17.5C20.7 16.5 19.2 16 17.5 16C13.9 16 11.5 18.8 11.5 24C11.5 29.2 13.9 32 17.5 32C19.2 32 20.7 31.5 22 30.5" stroke="#F4F4F6" stroke-width="3" stroke-linecap="round" />
+            <path d="M27 31.5V16.5H36.5M27 23.5H34.5" stroke="#E11D48" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="brand">
+            <h1 class="brand-title">Coin<span>Flip</span></h1>
+            <p class="brand-subtitle">Randomizer &amp; Probability Toolkit</p>
+          </div>
         </div>
 
         <div class="header-utils">

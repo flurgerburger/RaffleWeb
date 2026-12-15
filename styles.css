@@ -66,6 +66,19 @@ body {
   justify-content: center;
 }
 
+.brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-logo {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: block;
+}
+
 .brand {
   display: flex;
   flex-direction: column;
