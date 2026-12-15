@@ -21,6 +21,9 @@
 
 <body>
   <div class="app">
+    <!-- ======================================================================
+         HEADER & TOP NAVIGATION
+         ====================================================================== -->
     <header class="topbar">
       <div class="brand-row">
         <div class="brand-identity">
@@ -57,7 +60,10 @@
 
     <div class="workspace">
       <main class="tool-area">
-        <!-- 1. RAFFLE / DECIDER -->
+        <!-- ====================================================================
+             SCREEN 1: RAFFLE / DECIDER
+             Sub-modes: Wheel | Slot | Card Draw + Winner Podium
+             ==================================================================== -->
         <section id="panel-raffle" class="tool-panel is-active" aria-label="Raffle and Decider">
           <div class="raffle-grid">
             <div class="card raffle-inputs">
@@ -181,7 +187,10 @@
           </div>
         </section>
 
-        <!-- 2. COIN TOSS -->
+        <!-- ====================================================================
+             SCREEN 2: COIN TOSS
+             Custom Side A/B, Multi-coin (1/2/3/5), Best-of Series, Call It
+             ==================================================================== -->
         <section id="panel-coin" class="tool-panel" aria-label="Coin Toss">
           <div class="card coin-stage">
             <div class="coin-faces-config">
@@ -244,77 +253,105 @@
           </div>
         </section>
 
-        <!-- 3. D&D / POLYHEDRAL DICE ROLLER -->
+        <!-- ====================================================================
+             SCREEN 3: DICE ROLLER
+             Macros Sidebar + Primary Controls + Collapsible More Options
+             ==================================================================== -->
         <section id="panel-dice" class="tool-panel" aria-label="Dice Roller">
-          <div class="card dice-stage">
-            <div id="dice-macros-bar" class="macros-bar" aria-label="Saved dice macros"></div>
+          <div class="dice-layout">
+            <aside class="card dice-macros-sidebar" aria-label="Saved Dice Macros">
+              <div class="pool-header">
+                <span class="label">Saved Macros</span>
+                <div class="pool-header-actions">
+                  <button type="button" id="dice-add-macro-btn" class="btn-secondary btn-sm">+ Macro</button>
+                  <button type="button" id="dice-reset-macros-btn" class="btn-secondary btn-sm" title="Restore default macros">Reset</button>
+                </div>
+              </div>
+              <div id="dice-macros-bar" class="macros-sidebar-list" aria-label="Saved dice macros"></div>
+            </aside>
 
-            <div class="dice-controls">
-              <div id="dice-type-group" class="pill-group" role="group" aria-label="Die type">
-                <button type="button" class="pill-btn" data-die="4">d4</button>
-                <button type="button" class="pill-btn" data-die="6">d6</button>
-                <button type="button" class="pill-btn" data-die="8">d8</button>
-                <button type="button" class="pill-btn" data-die="10">d10</button>
-                <button type="button" class="pill-btn" data-die="12">d12</button>
-                <button type="button" class="pill-btn is-active" data-die="20">d20</button>
+            <div class="card dice-stage">
+              <div class="dice-controls dice-controls-primary">
+                <div id="dice-type-group" class="pill-group" role="group" aria-label="Die type">
+                  <button type="button" class="pill-btn" data-die="4">d4</button>
+                  <button type="button" class="pill-btn" data-die="6">d6</button>
+                  <button type="button" class="pill-btn" data-die="8">d8</button>
+                  <button type="button" class="pill-btn" data-die="10">d10</button>
+                  <button type="button" class="pill-btn" data-die="12">d12</button>
+                  <button type="button" class="pill-btn is-active" data-die="20">d20</button>
+                </div>
+
+                <button type="button" id="dice-open-custom-btn" class="btn-secondary btn-sm">+ Custom Die</button>
+
+                <div class="inline-field">
+                  <label class="label" for="dice-qty">Qty</label>
+                  <button type="button" id="dice-qty-dec" class="btn-secondary btn-sm"
+                    aria-label="Decrease dice quantity">−</button>
+                  <input type="number" id="dice-qty" class="num-input" min="1" max="50" value="1" />
+                  <button type="button" id="dice-qty-inc" class="btn-secondary btn-sm"
+                    aria-label="Increase dice quantity">+</button>
+                </div>
+
+                <label class="inline-field" title="Flat bonus or penalty added to the total roll">
+                  <span class="label">Modifier</span>
+                  <input type="number" id="dice-mod" class="num-input" value="0" />
+                </label>
+
+                <button type="button" id="dice-more-toggle-btn" class="btn-secondary btn-sm" aria-expanded="false">
+                  More Options <span id="dice-more-chevron">▼</span>
+                </button>
               </div>
 
-              <button type="button" id="dice-open-custom-btn" class="btn-secondary btn-sm">+ Custom Die</button>
+              <div id="dice-more-options" class="dice-more-options is-hidden">
+                <div class="dice-controls">
+                  <div class="inline-field" title="Roll two d20s and keep the higher (Advantage) or lower (Disadvantage)">
+                    <span class="label">Roll Mode</span>
+                    <div class="pill-group" role="group" aria-label="Advantage or Disadvantage">
+                      <button type="button" class="pill-btn is-active" data-adv="normal">Normal</button>
+                      <button type="button" class="pill-btn" data-adv="adv">Advantage</button>
+                      <button type="button" class="pill-btn" data-adv="dis">Disadvantage</button>
+                    </div>
+                  </div>
 
-              <div class="inline-field">
-                <label class="label" for="dice-qty">Qty</label>
-                <button type="button" id="dice-qty-dec" class="btn-secondary btn-sm"
-                  aria-label="Decrease dice quantity">−</button>
-                <input type="number" id="dice-qty" class="num-input" min="1" max="50" value="1" />
-                <button type="button" id="dice-qty-inc" class="btn-secondary btn-sm"
-                  aria-label="Increase dice quantity">+</button>
+                  <label class="inline-field" title="Type a custom dice formula such as 2d6+3 or 4d8-1">
+                    <span class="label">Notation</span>
+                    <input type="text" id="dice-expr" class="expr-input" placeholder="e.g. 2d6+3" spellcheck="false" />
+                  </label>
+                </div>
+
+                <div class="dice-controls">
+                  <label class="toggle-label" title="Remove the single lowest die from the total (great for 4d6 ability stats)">
+                    <input type="checkbox" id="dice-drop-lowest" />
+                    <span>Drop Lowest 1</span>
+                  </label>
+
+                  <label class="toggle-label" title="Remove the single highest die from the total">
+                    <input type="checkbox" id="dice-drop-highest" />
+                    <span>Drop Highest 1</span>
+                  </label>
+
+                  <label class="toggle-label" title="Roll an extra die whenever a die lands on its maximum value">
+                    <input type="checkbox" id="dice-exploding" />
+                    <span>Exploding (!)</span>
+                  </label>
+                </div>
               </div>
 
-              <label class="inline-field">
-                <span class="label">Mod</span>
-                <input type="number" id="dice-mod" class="num-input" value="0" />
-              </label>
-            </div>
+              <div id="dice-tray" class="dice-tray"></div>
 
-            <div class="dice-controls">
-              <div class="pill-group" role="group" aria-label="Advantage or Disadvantage">
-                <button type="button" class="pill-btn is-active" data-adv="normal">Normal</button>
-                <button type="button" class="pill-btn" data-adv="adv">Advantage</button>
-                <button type="button" class="pill-btn" data-adv="dis">Disadvantage</button>
+              <div class="stage-actions">
+                <button type="button" id="dice-roll-btn" class="btn-primary">Roll</button>
               </div>
 
-              <label class="inline-field">
-                <span class="label">Notation</span>
-                <input type="text" id="dice-expr" class="expr-input" placeholder="e.g. 2d6+3" spellcheck="false" />
-              </label>
-
-              <label class="toggle-label">
-                <input type="checkbox" id="dice-drop-lowest" />
-                <span>Drop Lowest 1</span>
-              </label>
-
-              <label class="toggle-label">
-                <input type="checkbox" id="dice-drop-highest" />
-                <span>Drop Highest 1</span>
-              </label>
-
-              <label class="toggle-label">
-                <input type="checkbox" id="dice-exploding" />
-                <span>Exploding (!)</span>
-              </label>
+              <div id="dice-summary" class="result-summary">Ready to roll 1d20.</div>
             </div>
-
-            <div id="dice-tray" class="dice-tray"></div>
-
-            <div class="stage-actions">
-              <button type="button" id="dice-roll-btn" class="btn-primary">Roll</button>
-            </div>
-
-            <div id="dice-summary" class="result-summary">Ready to roll 1d20.</div>
           </div>
         </section>
 
-        <!-- 4. NUMBER GENERATOR / BINGO CALLER -->
+        <!-- ====================================================================
+             SCREEN 4: NUMBER CALLER (BINGO)
+             Configurable Range, Auto-Eliminate, B-I-N-G-O Headers (1-75)
+             ==================================================================== -->
         <section id="panel-bingo" class="tool-panel" aria-label="Number Caller">
           <div class="card bingo-stage">
             <div class="bingo-controls">
@@ -366,7 +403,10 @@
           </div>
         </section>
 
-        <!-- 5. TEAM SPLITTER & TOURNAMENT MAKER -->
+        <!-- ====================================================================
+             SCREEN 5: TEAM SPLITTER & TOURNAMENT MAKER
+             Sub-screens: Teams | Tournament (Single / Double Elim / Round-Robin)
+             ==================================================================== -->
         <section id="panel-teams" class="tool-panel" aria-label="Team Splitter">
           <div class="teams-grid">
             <div class="card raffle-inputs teams-sidebar">
@@ -430,35 +470,41 @@
 
               <div id="teams-view-tournament" class="tournament-panel is-hidden">
                 <div class="tournament-controls">
-                  <label class="inline-field">
-                    <span class="label">Format</span>
-                    <select id="tourn-format" class="select-input" style="width:auto">
-                      <option value="single">Single Elimination</option>
-                      <option value="double">Double Elimination</option>
-                      <option value="roundrobin">Round-Robin</option>
-                    </select>
-                  </label>
-                  <label class="inline-field">
-                    <span class="label">Match</span>
-                    <select id="tourn-bo" class="select-input" style="width:auto">
-                      <option value="1">Bo1</option>
-                      <option value="3">Bo3</option>
-                      <option value="5">Bo5</option>
-                    </select>
-                  </label>
-                  <label class="toggle-label" id="tourn-third-wrap">
-                    <input type="checkbox" id="tourn-third-place" />
-                    <span>3rd Place Match</span>
-                  </label>
-                  <label class="inline-field">
-                    <span class="label">Keep Apart</span>
-                    <input type="text" id="tourn-keep-apart" class="expr-input" placeholder="Team A, Team B" spellcheck="false" />
-                  </label>
-                  <button type="button" id="tourn-generate-btn" class="btn-primary btn-sm">Generate Bracket</button>
-                  <button type="button" id="tourn-copy-btn" class="btn-secondary btn-sm" disabled>Copy Bracket / Standings</button>
+                  <div class="tourn-controls-fields">
+                    <label class="inline-field" title="How teams are eliminated or matched">
+                      <span class="label">Format</span>
+                      <select id="tourn-format" class="select-input" style="width:auto">
+                        <option value="single">Single Elimination (1 loss = out)</option>
+                        <option value="double">Double Elimination (2 losses = out)</option>
+                        <option value="roundrobin">Round-Robin (everyone plays everyone)</option>
+                      </select>
+                    </label>
+                    <label class="inline-field" title="How many games are needed to win each matchup">
+                      <span class="label">Series Length</span>
+                      <select id="tourn-bo" class="select-input" style="width:auto">
+                        <option value="1">1 Game (Single Match)</option>
+                        <option value="3">Best of 3 (First to 2)</option>
+                        <option value="5">Best of 5 (First to 3)</option>
+                      </select>
+                    </label>
+                    <label class="toggle-label" id="tourn-third-wrap" title="Play an extra match between semifinal losers for 3rd place">
+                      <input type="checkbox" id="tourn-third-place" />
+                      <span>3rd Place Match</span>
+                    </label>
+                    <label class="inline-field" title="Comma-separated teams that should not face each other in Round 1">
+                      <span class="label">Keep Apart</span>
+                      <input type="text" id="tourn-keep-apart" class="tourn-apart-input" placeholder="Teams that shouldn't meet in Round 1" spellcheck="false" />
+                    </label>
+                  </div>
+                  <div class="tourn-controls-actions">
+                    <button type="button" id="tourn-generate-btn" class="btn-primary btn-sm">Generate Bracket</button>
+                    <button type="button" id="tourn-simulate-btn" class="btn-secondary btn-sm">Simulate Tournament (Coin Flip)</button>
+                    <button type="button" id="tourn-copy-btn" class="btn-secondary btn-sm" disabled>Copy Bracket / Standings</button>
+                  </div>
                 </div>
 
                 <div id="tourn-champion" class="champion-banner is-hidden"></div>
+                <div id="tourn-bye-note" class="tourn-bye-note is-hidden"></div>
                 <div id="tourn-container"></div>
               </div>
             </div>
@@ -466,7 +512,9 @@
         </section>
       </main>
 
-      <!-- RIGHT SIDEBAR: DUAL-SCOPE HISTORY & FAIRNESS -->
+      <!-- ====================================================================
+           SIDEBAR: DUAL-SCOPE SESSION HISTORY & FAIRNESS
+           ==================================================================== -->
       <aside class="sidebar-col" aria-label="Session history and fairness">
         <div class="card history-card">
           <div class="history-header">
@@ -506,6 +554,11 @@
 
     <footer class="footer-hint">Shortcuts: 1–5 switch tabs · Space run primary action · F stage mode</footer>
   </div>
+
+  <!-- ======================================================================
+       MODALS & OVERLAYS
+       Turn-Order Queue | Dice Macro Editor | Custom Die Builder | Quick Tour
+       ====================================================================== -->
 
   <!-- TURN-ORDER QUEUE MODAL -->
   <div id="turn-order-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="turn-order-title">

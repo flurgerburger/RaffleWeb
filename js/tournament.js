@@ -1,5 +1,5 @@
 window.createTournamentModule = function createTournamentModule(ctxApp) {
-  const { shuffleArray, parseInput } = window.CoinFlipUtils;
+  const { shuffleArray, parseInput, randInt } = window.CoinFlipUtils;
   const Sound = window.CoinFlipSound;
 
   const formatSelect = document.getElementById("tourn-format");
@@ -8,11 +8,18 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
   const thirdPlaceCheck = document.getElementById("tourn-third-place");
   const keepApartInput = document.getElementById("tourn-keep-apart");
   const generateBtn = document.getElementById("tourn-generate-btn");
+  const simulateBtn = document.getElementById("tourn-simulate-btn");
   const copyBtn = document.getElementById("tourn-copy-btn");
   const championEl = document.getElementById("tourn-champion");
+  const byeNoteEl = document.getElementById("tourn-bye-note");
   const containerEl = document.getElementById("tourn-container");
 
   let state = null; // { format, bo, teams, rounds, thirdMatch, losersRounds, grandFinal, rrMatches, champion }
+  let activeTeamCount = 0;
+  let connectorTasks = [];
+  let isSimulating = false;
+  let activeSimMatchId = null;
+  let simTimer = null;
 
   function nextPowerOfTwo(n) {
     let p = 1;
@@ -156,11 +163,17 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
       if (r === 0) {
         for (let i = 0; i < wbRound.length; i++) {
           const loser = wbRound[i].loser;
-          if (loser && loser !== "BYE") {
+          if (loser) {
             const target = lbRound[Math.floor(i / 2)];
             if (target) {
               if (i % 2 === 0) target.t1 = loser;
               else target.t2 = loser;
+              if (target.t1 === "BYE" && target.t2 === "BYE") {
+                target.winner = "BYE";
+                target.loser = "BYE";
+              } else {
+                autoResolveByes(target);
+              }
             }
           }
         }
@@ -169,10 +182,14 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
         for (let i = 0; i < lbRound.length; i++) {
           const target = lbRound[i];
           if (prevLb && prevLb[i] && prevLb[i].winner) target.t1 = prevLb[i].winner;
-          if (wbRound[i] && wbRound[i].loser && wbRound[i].loser !== "BYE") {
+          if (wbRound[i] && wbRound[i].loser) {
             target.t2 = wbRound[i].loser;
-          } else if (target.t1 && wbRound[i] && wbRound[i].loser === "BYE") {
-            target.winner = target.t1;
+          }
+          if (target.t1 === "BYE" && target.t2 === "BYE") {
+            target.winner = "BYE";
+            target.loser = "BYE";
+          } else {
+            autoResolveByes(target);
           }
         }
       }
@@ -246,7 +263,8 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
 
   function createMatchCard(match) {
     const card = document.createElement("div");
-    card.className = "match-card";
+    card.className = "match-card" + (activeSimMatchId === match.id ? " is-simulating" : "");
+    card.dataset.matchId = match.id;
 
     [1, 2].forEach((side) => {
       const name = side === 1 ? match.t1 : match.t2;
@@ -256,9 +274,15 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "match-team-btn" + (match.winner && match.winner === name ? " is-winner" : "");
+      btn.className =
+        "match-team-btn" +
+        (match.winner && match.winner === name ? " is-winner" : "") +
+        (name === "BYE" ? " is-bye" : "");
       btn.textContent = name || "TBD";
-      btn.disabled = !match.t1 || !match.t2 || name === "BYE" || Boolean(match.winner);
+      if (name === "BYE") {
+        btn.title = "BYE: Automatic pass to the next round when the team count isn't a power of 2.";
+      }
+      btn.disabled = isSimulating || !match.t1 || !match.t2 || name === "BYE" || Boolean(match.winner);
       btn.addEventListener("click", () => scoreTeam(match, side));
 
       row.appendChild(btn);
@@ -276,21 +300,111 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
     return card;
   }
 
+  function drawAllConnectors() {
+    connectorTasks.forEach(({ scrollEl, svgEl, links }) => {
+      const scrollRect = scrollEl.getBoundingClientRect();
+      if (scrollRect.width === 0 || scrollRect.height === 0) return;
+
+      const w = Math.max(scrollEl.scrollWidth, scrollEl.clientWidth);
+      const h = Math.max(scrollEl.scrollHeight, scrollEl.clientHeight);
+      svgEl.setAttribute("width", String(w));
+      svgEl.setAttribute("height", String(h));
+      svgEl.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      svgEl.innerHTML = "";
+
+      links.forEach(({ fromId, toId, active }) => {
+        const fromEl = scrollEl.querySelector(`[data-match-id="${fromId}"]`);
+        const toEl = scrollEl.querySelector(`[data-match-id="${toId}"]`);
+        if (!fromEl || !toEl) return;
+
+        const fRect = fromEl.getBoundingClientRect();
+        const tRect = toEl.getBoundingClientRect();
+
+        const x1 = fRect.right - scrollRect.left + scrollEl.scrollLeft;
+        const y1 = fRect.top - scrollRect.top + scrollEl.scrollTop + fRect.height / 2;
+        const x2 = tRect.left - scrollRect.left + scrollEl.scrollLeft;
+        const y2 = tRect.top - scrollRect.top + scrollEl.scrollTop + tRect.height / 2;
+
+        if (x2 <= x1) return;
+        const midX = x1 + (x2 - x1) / 2;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} H ${midX} V ${y2} H ${x2}`);
+        path.setAttribute("class", active ? "bracket-connector-line is-active" : "bracket-connector-line");
+        svgEl.appendChild(path);
+      });
+    });
+  }
+
+  function buildBracketLinks(rounds, grandFinal) {
+    const links = [];
+    for (let r = 0; r < rounds.length - 1; r++) {
+      const cur = rounds[r];
+      const nxt = rounds[r + 1];
+      for (let i = 0; i < cur.length; i++) {
+        const target = cur.length === nxt.length ? nxt[i] : nxt[Math.floor(i / 2)];
+        if (target) {
+          links.push({
+            fromId: cur[i].id,
+            toId: target.id,
+            active: Boolean(cur[i].winner)
+          });
+        }
+      }
+    }
+    if (grandFinal && rounds.length > 0) {
+      const wbFinal = rounds[rounds.length - 1][0];
+      if (wbFinal) {
+        links.push({
+          fromId: wbFinal.id,
+          toId: grandFinal.id,
+          active: Boolean(wbFinal.winner)
+        });
+      }
+    }
+    return links;
+  }
+
+  function hasAnyBye(st) {
+    if (!st || st.format === "roundrobin") return false;
+    const checkRounds = (rounds) =>
+      rounds && rounds.some((r) => r.some((m) => m.t1 === "BYE" || m.t2 === "BYE"));
+    return checkRounds(st.rounds) || checkRounds(st.losersRounds);
+  }
+
   function render() {
+    connectorTasks = [];
+
     if (!state) {
       championEl.classList.add("is-hidden");
+      byeNoteEl.classList.add("is-hidden");
       containerEl.innerHTML =
         '<div class="pool-empty">Split teams (or import pre-made teams) and click Generate Bracket.</div>';
       copyBtn.disabled = true;
+      simulateBtn.disabled = isSimulating || ctxApp.isBusy() || activeTeamCount < 2;
       return;
     }
 
-    copyBtn.disabled = false;
+    copyBtn.disabled = isSimulating;
+    generateBtn.disabled = isSimulating || ctxApp.isBusy() || activeTeamCount < 2;
+    simulateBtn.disabled = isSimulating || ctxApp.isBusy();
+    simulateBtn.textContent = isSimulating ? "Simulating..." : "Simulate Tournament (Coin Flip)";
+
     if (state.champion) {
       championEl.textContent = `Champion: ${state.champion}`;
       championEl.classList.remove("is-hidden");
     } else {
       championEl.classList.add("is-hidden");
+    }
+
+    if (hasAnyBye(state)) {
+      byeNoteEl.textContent =
+        state.format === "double"
+          ? "BYE = Automatic free pass to balance a non-power-of-2 bracket. In Double Elimination, a BYE has no loser—so the matching Losers Bracket slot also gets a BYE and advances any team waiting there."
+          : "BYE = Automatic free pass to the next round when the team count isn't a power of 2 (e.g., 3, 5, 6, or 7 teams).";
+      byeNoteEl.classList.remove("is-hidden");
+    } else {
+      byeNoteEl.classList.add("is-hidden");
     }
 
     containerEl.innerHTML = "";
@@ -318,6 +432,11 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
 
     const wbScroll = document.createElement("div");
     wbScroll.className = "bracket-scroll";
+    const wbSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    wbSvg.setAttribute("class", "bracket-connectors");
+    wbSvg.setAttribute("aria-hidden", "true");
+    wbScroll.appendChild(wbSvg);
+
     state.rounds.forEach((round, idx) => {
       const col = document.createElement("div");
       col.className = "bracket-round";
@@ -330,7 +449,11 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
             : "Final"
           : `Round ${idx + 1}`;
       col.appendChild(title);
-      round.forEach((m) => col.appendChild(createMatchCard(m)));
+
+      const matchesWrap = document.createElement("div");
+      matchesWrap.className = "bracket-round-matches";
+      round.forEach((m) => matchesWrap.appendChild(createMatchCard(m)));
+      col.appendChild(matchesWrap);
       wbScroll.appendChild(col);
     });
 
@@ -341,7 +464,10 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
       title.className = "bracket-round-title";
       title.textContent = "3rd Place Match";
       col.appendChild(title);
-      col.appendChild(createMatchCard(state.thirdMatch));
+      const matchesWrap = document.createElement("div");
+      matchesWrap.className = "bracket-round-matches";
+      matchesWrap.appendChild(createMatchCard(state.thirdMatch));
+      col.appendChild(matchesWrap);
       wbScroll.appendChild(col);
     }
 
@@ -352,11 +478,19 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
       title.className = "bracket-round-title";
       title.textContent = "Grand Final";
       col.appendChild(title);
-      col.appendChild(createMatchCard(state.grandFinal));
+      const matchesWrap = document.createElement("div");
+      matchesWrap.className = "bracket-round-matches";
+      matchesWrap.appendChild(createMatchCard(state.grandFinal));
+      col.appendChild(matchesWrap);
       wbScroll.appendChild(col);
     }
 
     containerEl.appendChild(wbScroll);
+    connectorTasks.push({
+      scrollEl: wbScroll,
+      svgEl: wbSvg,
+      links: buildBracketLinks(state.rounds, state.format === "double" ? state.grandFinal : null)
+    });
 
     if (state.format === "double" && state.losersRounds) {
       const lbHeading = document.createElement("div");
@@ -367,6 +501,11 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
 
       const lbScroll = document.createElement("div");
       lbScroll.className = "bracket-scroll";
+      const lbSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      lbSvg.setAttribute("class", "bracket-connectors");
+      lbSvg.setAttribute("aria-hidden", "true");
+      lbScroll.appendChild(lbSvg);
+
       state.losersRounds.forEach((round, idx) => {
         const col = document.createElement("div");
         col.className = "bracket-round";
@@ -374,11 +513,21 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
         title.className = "bracket-round-title";
         title.textContent = `LB Round ${idx + 1}`;
         col.appendChild(title);
-        round.forEach((m) => col.appendChild(createMatchCard(m)));
+        const matchesWrap = document.createElement("div");
+        matchesWrap.className = "bracket-round-matches";
+        round.forEach((m) => matchesWrap.appendChild(createMatchCard(m)));
+        col.appendChild(matchesWrap);
         lbScroll.appendChild(col);
       });
       containerEl.appendChild(lbScroll);
+      connectorTasks.push({
+        scrollEl: lbScroll,
+        svgEl: lbSvg,
+        links: buildBracketLinks(state.losersRounds, null)
+      });
     }
+
+    requestAnimationFrame(drawAllConnectors);
   }
 
   function escapeHtml(str) {
@@ -430,18 +579,182 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
     }
   });
 
+  function simulateSingleMatch(match, bo) {
+    if (!match || !match.t1 || !match.t2 || match.t1 === "BYE" || match.t2 === "BYE" || match.winner) return;
+    const winsNeeded = Math.ceil(bo / 2);
+    while (match.s1 < winsNeeded && match.s2 < winsNeeded) {
+      if (randInt(0, 1) === 0) match.s1++;
+      else match.s2++;
+    }
+    if (match.s1 >= winsNeeded) {
+      match.winner = match.t1;
+      match.loser = match.t2;
+    } else {
+      match.winner = match.t2;
+      match.loser = match.t1;
+    }
+  }
+
+  function resetMatch(m, clearTeams) {
+    m.s1 = 0;
+    m.s2 = 0;
+    m.winner = null;
+    m.loser = null;
+    if (clearTeams) {
+      m.t1 = null;
+      m.t2 = null;
+    }
+  }
+
+  function resetBracketForResim(st) {
+    st.champion = null;
+    if (st.format === "roundrobin") {
+      st.rrMatches.forEach((m) => resetMatch(m, false));
+      return;
+    }
+    st.rounds.forEach((round, rIdx) => {
+      round.forEach((m) => {
+        resetMatch(m, rIdx > 0);
+        if (rIdx === 0) autoResolveByes(m);
+      });
+    });
+    if (st.thirdMatch) resetMatch(st.thirdMatch, true);
+    if (st.losersRounds) {
+      st.losersRounds.forEach((round) => round.forEach((m) => resetMatch(m, true)));
+    }
+    if (st.grandFinal) resetMatch(st.grandFinal, true);
+    if (st.format === "single") propagateSingle(st);
+    else if (st.format === "double") propagateDouble(st);
+  }
+
+  function isPlayableMatch(m) {
+    return Boolean(m && m.t1 && m.t2 && m.t1 !== "BYE" && m.t2 !== "BYE" && !m.winner);
+  }
+
+  function findNextSimulatableMatch(st) {
+    if (!st) return null;
+    if (st.format === "roundrobin") {
+      return st.rrMatches.find(isPlayableMatch) || null;
+    }
+    if (st.format === "single") {
+      for (let r = 0; r < st.rounds.length; r++) {
+        const m = st.rounds[r].find(isPlayableMatch);
+        if (m) return m;
+      }
+      if (isPlayableMatch(st.thirdMatch)) return st.thirdMatch;
+      return null;
+    }
+    if (st.format === "double") {
+      for (let r = 0; r < st.rounds.length; r++) {
+        const wbM = st.rounds[r].find(isPlayableMatch);
+        if (wbM) return wbM;
+        if (st.losersRounds[r]) {
+          const lbM = st.losersRounds[r].find(isPlayableMatch);
+          if (lbM) return lbM;
+        }
+      }
+      if (isPlayableMatch(st.grandFinal)) return st.grandFinal;
+      return null;
+    }
+    return null;
+  }
+
+  function countRemainingMatches(st) {
+    if (!st) return 0;
+    if (st.format === "roundrobin") return st.rrMatches.filter((m) => !m.winner).length;
+    let count = 0;
+    st.rounds.forEach((r) => (count += r.filter((m) => !m.winner).length));
+    if (st.losersRounds) st.losersRounds.forEach((r) => (count += r.filter((m) => !m.winner).length));
+    if (st.thirdMatch && !st.thirdMatch.winner) count++;
+    if (st.grandFinal && !st.grandFinal.winner) count++;
+    return count;
+  }
+
+  function simulateTournament(teamNames) {
+    if (isSimulating) return;
+    if (!state) {
+      if (!teamNames || teamNames.length < 2) return;
+      generate(teamNames);
+    } else if (state.champion) {
+      resetBracketForResim(state);
+    }
+
+    const totalSteps = Math.max(1, countRemainingMatches(state));
+    const stepMs = Math.max(110, Math.min(260, Math.floor(1900 / totalSteps)));
+
+    isSimulating = true;
+    activeSimMatchId = null;
+    render();
+
+    function stepNext() {
+      const nextMatch = findNextSimulatableMatch(state);
+      if (!nextMatch) {
+        if (state.format === "roundrobin") {
+          const standings = computeRRStandings();
+          if (standings[0]) state.champion = standings[0].team;
+        }
+        isSimulating = false;
+        activeSimMatchId = null;
+        Sound.chime();
+        ctxApp.addHistory(
+          "teams",
+          "Tournament (Coin Flip)",
+          state.champion ? `Champion: ${state.champion}` : "Simulated"
+        );
+        render();
+        return;
+      }
+
+      // Briefly spotlight the matchup, then flip & advance to the next round
+      activeSimMatchId = nextMatch.id;
+      render();
+
+      simTimer = setTimeout(() => {
+        simulateSingleMatch(nextMatch, state.bo);
+        if (state.format === "single") propagateSingle(state);
+        else if (state.format === "double") propagateDouble(state);
+        else if (state.format === "roundrobin") {
+          const allDone = state.rrMatches.every((m) => m.winner !== null);
+          if (allDone) {
+            const standings = computeRRStandings();
+            if (standings[0]) state.champion = standings[0].team;
+          }
+        }
+        Sound.tick();
+        render();
+
+        simTimer = setTimeout(stepNext, Math.floor(stepMs * 0.75));
+      }, stepMs);
+    }
+
+    stepNext();
+  }
+
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(() => drawAllConnectors());
+    ro.observe(containerEl);
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(drawAllConnectors));
+
   render();
 
   return {
     generate,
     onGenerateClick(getTeamNamesFn) {
       generateBtn.addEventListener("click", () => {
+        if (isSimulating) return;
         const names = getTeamNamesFn();
         if (names.length >= 2) generate(names);
       });
+      simulateBtn.addEventListener("click", () => {
+        const names = getTeamNamesFn();
+        if (state || names.length >= 2) simulateTournament(names);
+      });
     },
     updateUI(teamCount) {
-      generateBtn.disabled = ctxApp.isBusy() || teamCount < 2;
+      activeTeamCount = teamCount;
+      generateBtn.disabled = isSimulating || ctxApp.isBusy() || teamCount < 2;
+      simulateBtn.disabled = isSimulating || ctxApp.isBusy() || (!state && teamCount < 2);
     }
   };
 };

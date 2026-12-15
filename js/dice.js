@@ -11,6 +11,11 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   ];
 
   const macrosBar = document.getElementById("dice-macros-bar");
+  const addMacroBtn = document.getElementById("dice-add-macro-btn");
+  const resetMacrosBtn = document.getElementById("dice-reset-macros-btn");
+  const moreToggleBtn = document.getElementById("dice-more-toggle-btn");
+  const moreOptionsBox = document.getElementById("dice-more-options");
+  const moreChevron = document.getElementById("dice-more-chevron");
   const diceTypeGroup = document.getElementById("dice-type-group");
   const diceOpenCustomBtn = document.getElementById("dice-open-custom-btn");
   const diceQtyInput = document.getElementById("dice-qty");
@@ -83,52 +88,101 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     macrosBar.innerHTML = "";
     const busy = ctxApp.isBusy();
 
+    if (macros.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "pool-empty";
+      empty.textContent = "No saved macros. Click + Macro to add one.";
+      macrosBar.appendChild(empty);
+    }
+
     macros.forEach((macro) => {
-      const chip = document.createElement("div");
-      chip.className = "macro-chip";
+      const row = document.createElement("div");
+      row.className = "macro-sidebar-item";
 
       const runBtn = document.createElement("button");
       runBtn.type = "button";
-      runBtn.className = "macro-run-btn";
+      runBtn.className = "macro-sidebar-run";
       runBtn.disabled = busy;
-      const suffix = macro.dropLowest ? " (DL)" : macro.dropHighest ? " (DH)" : macro.exploding ? " (!)" : "";
-      runBtn.textContent = `${macro.name} (${macro.formula}${suffix})`;
+      const tags = [];
+      if (macro.dropLowest) tags.push("Drop Low");
+      if (macro.dropHighest) tags.push("Drop High");
+      if (macro.exploding) tags.push("Exploding !");
+      const metaText = tags.length ? `${macro.formula} · ${tags.join(", ")}` : macro.formula;
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "macro-sidebar-name";
+      nameSpan.textContent = macro.name;
+
+      const metaSpan = document.createElement("span");
+      metaSpan.className = "macro-sidebar-meta";
+      metaSpan.textContent = metaText;
+
+      runBtn.appendChild(nameSpan);
+      runBtn.appendChild(metaSpan);
+      runBtn.title = `Roll ${macro.name} (${metaText})`;
       runBtn.addEventListener("click", () => applyAndRollMacro(macro));
+
+      const actions = document.createElement("div");
+      actions.className = "macro-sidebar-actions";
 
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "macro-edit-btn";
       editBtn.textContent = "✎";
       editBtn.title = "Edit macro";
+      editBtn.setAttribute("aria-label", `Edit ${macro.name}`);
       editBtn.disabled = busy;
       editBtn.addEventListener("click", () => openMacroEditor(macro));
 
-      chip.appendChild(runBtn);
-      chip.appendChild(editBtn);
-      macrosBar.appendChild(chip);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "macro-delete-btn";
+      delBtn.textContent = "×";
+      delBtn.title = "Delete macro";
+      delBtn.setAttribute("aria-label", `Delete ${macro.name}`);
+      delBtn.disabled = busy;
+      delBtn.addEventListener("click", () => {
+        macros = macros.filter((m) => m.id !== macro.id);
+        saveMacros();
+        renderMacrosBar();
+      });
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(runBtn);
+      row.appendChild(actions);
+      macrosBar.appendChild(row);
     });
-
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "btn-secondary btn-sm";
-    addBtn.textContent = "+ Macro";
-    addBtn.disabled = busy;
-    addBtn.addEventListener("click", () => openMacroEditor(null));
-
-    const resetBtn = document.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "btn-secondary btn-sm";
-    resetBtn.textContent = "Reset Macros";
-    resetBtn.disabled = busy;
-    resetBtn.addEventListener("click", () => {
-      macros = DEFAULT_MACROS.map((m) => ({ ...m }));
-      saveMacros();
-      renderMacrosBar();
-    });
-
-    macrosBar.appendChild(addBtn);
-    macrosBar.appendChild(resetBtn);
   }
+
+  addMacroBtn.addEventListener("click", () => openMacroEditor(null));
+  resetMacrosBtn.addEventListener("click", () => {
+    macros = DEFAULT_MACROS.map((m) => ({ ...m }));
+    saveMacros();
+    renderMacrosBar();
+  });
+
+  function updateMoreOptionsIndicator() {
+    const hasActive =
+      advMode !== "normal" ||
+      dropLowestCheck.checked ||
+      dropHighestCheck.checked ||
+      explodingCheck.checked ||
+      diceExprInput.value.trim().length > 0;
+    moreToggleBtn.classList.toggle("has-active-options", hasActive);
+  }
+
+  moreToggleBtn.addEventListener("click", () => {
+    const isHidden = moreOptionsBox.classList.toggle("is-hidden");
+    const isOpen = !isHidden;
+    moreToggleBtn.setAttribute("aria-expanded", String(isOpen));
+    moreChevron.textContent = isOpen ? "▲" : "▼";
+  });
+
+  [dropLowestCheck, dropHighestCheck, explodingCheck].forEach((chk) => {
+    chk.addEventListener("change", updateMoreOptionsIndicator);
+  });
+  diceExprInput.addEventListener("input", updateMoreOptionsIndicator);
 
   function applyAndRollMacro(macro) {
     if (ctxApp.isBusy()) return;
@@ -634,6 +688,9 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     dropLowestCheck.disabled = busy;
     dropHighestCheck.disabled = busy;
     explodingCheck.disabled = busy;
+    addMacroBtn.disabled = busy;
+    resetMacrosBtn.disabled = busy;
+    updateMoreOptionsIndicator();
     renderMacrosBar();
   }
 
