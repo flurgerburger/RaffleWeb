@@ -3,140 +3,229 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BUSINESSHUB RAFFLE — Christmas Party</title>
+  <title>CoinFlip</title>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/utils.js"></script>
-  <script defer src="js/snow.js"></script>
-  <script defer src="js/wheel.js"></script>
-  <script defer src="js/slot.js"></script>
+  <script defer src="js/raffle.js"></script>
+  <script defer src="js/coin.js"></script>
+  <script defer src="js/dice.js"></script>
+  <script defer src="js/bingo.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 <body>
-  <div class="bg-decor" aria-hidden="true">
-    <div id="snow-layer" class="snow-layer"></div>
-    <svg class="bg-tree" viewBox="0 0 220 280" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="96" y="236" width="28" height="44" rx="2" fill="#4e3422" />
-      <polygon points="110,82 26,238 194,238" fill="#145c27" />
-      <polygon points="110,54 42,182 178,182" fill="#1b7a34" />
-      <polygon points="110,30 60,126 160,126" fill="#238e3e" />
-      <polygon
-        points="110,4 115.5,18 130,18.5 118.5,27.5 122.5,41.5 110,33.5 97.5,41.5 101.5,27.5 90,18.5 104.5,18"
-        fill="#f4c430"
-      />
-      <circle cx="94" cy="96" r="5" fill="#d62828" />
-      <circle cx="126" cy="108" r="4.5" fill="#f4c430" />
-      <circle cx="78" cy="148" r="5.5" fill="#f4c430" />
-      <circle cx="114" cy="156" r="5" fill="#d62828" />
-      <circle cx="144" cy="166" r="4.5" fill="#f4c430" />
-      <circle cx="64" cy="206" r="5.5" fill="#d62828" />
-      <circle cx="102" cy="212" r="5" fill="#f4c430" />
-      <circle cx="136" cy="198" r="5.5" fill="#d62828" />
-      <circle cx="162" cy="218" r="4.5" fill="#f4c430" />
-    </svg>
-  </div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">Coin<span>Flip</span></h1>
+        <p class="brand-subtitle">Randomizer &amp; Probability Toolkit</p>
+      </div>
 
-  <main class="app">
-    <header class="header">
-      <h1 class="header-title">BUSINESSHUB RAFFLE</h1>
-      <p class="header-subtitle">Christmas Party</p>
+      <nav class="nav-tabs" role="tablist" aria-label="Tools">
+        <button type="button" class="nav-tab is-active" data-tool="raffle" role="tab" aria-selected="true">Raffle / Decider</button>
+        <button type="button" class="nav-tab" data-tool="coin" role="tab" aria-selected="false">Coin Toss</button>
+        <button type="button" class="nav-tab" data-tool="dice" role="tab" aria-selected="false">Dice Roller</button>
+        <button type="button" class="nav-tab" data-tool="bingo" role="tab" aria-selected="false">Number Caller</button>
+      </nav>
     </header>
 
-    <div class="container">
-      <section class="card controls" aria-label="Raffle input">
-        <div class="field">
-          <label class="label" for="entries-input">Participants</label>
-          <textarea
-            id="entries-input"
-            class="textarea"
-            placeholder="Paste a comma- or newline-separated list, or a single number"
-            spellcheck="false"
-            autocomplete="off"
-          ></textarea>
-          <p class="hint">Separate entries with commas or new lines, or enter a number N for 1 through N.</p>
-        </div>
+    <div class="workspace">
+      <main class="tool-area">
+        <!-- 1. RAFFLE / DECIDER -->
+        <section id="panel-raffle" class="tool-panel is-active" aria-label="Raffle and Decider">
+          <div class="raffle-grid">
+            <div class="card raffle-inputs">
+              <div class="field">
+                <label class="label" for="entries-input">Participants / Items</label>
+                <textarea
+                  id="entries-input"
+                  class="textarea"
+                  placeholder="Paste comma- or newline-separated entries, or a single number N"
+                  spellcheck="false"
+                  autocomplete="off"
+                ></textarea>
+                <p class="hint">Commas, new lines, or a single number N (1 through N).</p>
+              </div>
 
-        <div class="primary-actions">
-          <button
-            type="button"
-            id="reset-btn"
-            class="btn-reset-icon"
-            aria-label="Reset raffle"
-            title="Reset"
-            disabled
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-          </button>
-          <button type="button" id="spin-btn" class="btn-spin" disabled>Spin</button>
-        </div>
-      </section>
+              <div class="pool-box">
+                <div class="pool-header">
+                  <span class="label">Active Pool</span>
+                  <span id="pool-count" class="badge">0</span>
+                </div>
+                <ul id="pool-list" class="pool-list"></ul>
+              </div>
+            </div>
 
-      <section class="card raffle-stage" aria-label="Raffle display">
-        <div class="mode-toggle" role="tablist" aria-label="Animation mode">
-          <button
-            type="button"
-            id="tab-wheel"
-            class="mode-tab is-active"
-            role="tab"
-            aria-selected="true"
-          >
-            Wheel Mode
-          </button>
-          <button
-            type="button"
-            id="tab-slot"
-            class="mode-tab"
-            role="tab"
-            aria-selected="false"
-          >
-            Slot Machine Mode
-          </button>
-        </div>
+            <div class="card stage-card">
+              <div class="sub-tabs" role="tablist" aria-label="Raffle animation mode">
+                <button type="button" class="sub-tab is-active" data-raffle-mode="wheel" role="tab" aria-selected="true">Wheel</button>
+                <button type="button" class="sub-tab" data-raffle-mode="slot" role="tab" aria-selected="false">Slot</button>
+                <button type="button" class="sub-tab" data-raffle-mode="card" role="tab" aria-selected="false">Card Draw</button>
+              </div>
 
-        <div id="wheel-wrapper" class="wheel-wrapper">
-          <div class="pointer" aria-hidden="true"></div>
-          <canvas id="wheel-canvas"></canvas>
-        </div>
+              <div id="wheel-wrapper" class="wheel-wrapper">
+                <div class="pointer" aria-hidden="true"></div>
+                <canvas id="wheel-canvas"></canvas>
+              </div>
 
-        <div id="slot-wrapper" class="slot-wrapper is-hidden">
-          <div class="slot-window" aria-live="polite">
-            <div class="slot-center-frame" aria-hidden="true"></div>
-            <div id="slot-strip" class="slot-strip"></div>
+              <div id="slot-wrapper" class="slot-wrapper is-hidden">
+                <div class="slot-window" aria-live="polite">
+                  <div class="slot-center-frame" aria-hidden="true"></div>
+                  <div id="slot-strip" class="slot-strip"></div>
+                </div>
+              </div>
+
+              <div id="draw-card-wrapper" class="draw-card-wrapper is-hidden">
+                <div id="draw-card" class="draw-card">
+                  <span class="draw-card-label">Quick Draw</span>
+                  <span id="draw-card-value" class="draw-card-value">Ready</span>
+                </div>
+              </div>
+
+              <div class="stage-actions">
+                <button
+                  type="button"
+                  id="raffle-reset-btn"
+                  class="btn-secondary btn-icon"
+                  aria-label="Reset raffle pool"
+                  title="Reset Pool"
+                  disabled
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+                <button type="button" id="raffle-spin-btn" class="btn-primary" disabled>Spin</button>
+              </div>
+
+              <div id="winner-banner" class="winner-banner" aria-live="polite">
+                <span class="winner-banner-label">Selected Winner</span>
+                <span id="winner-banner-value" class="winner-banner-value"></span>
+                <div class="winner-banner-actions">
+                  <button type="button" id="remove-winner-keep-btn" class="btn-secondary btn-sm">Remove Winner &amp; Keep Open</button>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <aside class="card sidebar" aria-label="Current raffle participants">
-        <div class="sidebar-header">
-          <h2 class="sidebar-title">Current Raffle</h2>
-          <span id="participant-count" class="sidebar-count">0</span>
+        <!-- 2. COIN TOSS -->
+        <section id="panel-coin" class="tool-panel" aria-label="Coin Toss">
+          <div class="card coin-stage">
+            <div class="option-row">
+              <span class="label">Coins</span>
+              <div id="coin-qty-group" class="pill-group" role="group" aria-label="Number of coins">
+                <button type="button" class="pill-btn is-active" data-coin-qty="1">1</button>
+                <button type="button" class="pill-btn" data-coin-qty="2">2</button>
+                <button type="button" class="pill-btn" data-coin-qty="3">3</button>
+                <button type="button" class="pill-btn" data-coin-qty="5">5</button>
+              </div>
+            </div>
+
+            <div id="coins-tray" class="coins-tray"></div>
+
+            <div class="stage-actions">
+              <button type="button" id="coin-flip-btn" class="btn-primary">Flip</button>
+            </div>
+
+            <div id="coin-summary" class="result-summary">Ready to flip.</div>
+          </div>
+        </section>
+
+        <!-- 3. D&D / POLYHEDRAL DICE ROLLER -->
+        <section id="panel-dice" class="tool-panel" aria-label="Dice Roller">
+          <div class="card dice-stage">
+            <div class="dice-controls">
+              <div id="dice-type-group" class="pill-group" role="group" aria-label="Die type">
+                <button type="button" class="pill-btn" data-die="4">d4</button>
+                <button type="button" class="pill-btn" data-die="6">d6</button>
+                <button type="button" class="pill-btn" data-die="8">d8</button>
+                <button type="button" class="pill-btn" data-die="10">d10</button>
+                <button type="button" class="pill-btn" data-die="12">d12</button>
+                <button type="button" class="pill-btn is-active" data-die="20">d20</button>
+              </div>
+
+              <label class="inline-field">
+                <span class="label">Custom d</span>
+                <input type="number" id="dice-custom" class="num-input" min="2" max="10000" placeholder="N" />
+              </label>
+
+              <label class="inline-field">
+                <span class="label">Qty</span>
+                <input type="number" id="dice-qty" class="num-input" min="1" max="20" value="1" />
+              </label>
+            </div>
+
+            <div id="dice-tray" class="dice-tray"></div>
+
+            <div class="stage-actions">
+              <button type="button" id="dice-roll-btn" class="btn-primary">Roll</button>
+            </div>
+
+            <div id="dice-summary" class="result-summary">Ready to roll 1d20.</div>
+          </div>
+        </section>
+
+        <!-- 4. NUMBER GENERATOR / BINGO CALLER -->
+        <section id="panel-bingo" class="tool-panel" aria-label="Number Caller">
+          <div class="card bingo-stage">
+            <div class="bingo-controls">
+              <div class="option-row">
+                <label class="inline-field">
+                  <span class="label">Min</span>
+                  <input type="number" id="bingo-min" class="num-input" value="1" />
+                </label>
+                <label class="inline-field">
+                  <span class="label">Max</span>
+                  <input type="number" id="bingo-max" class="num-input" value="75" />
+                </label>
+                <button type="button" id="bingo-apply-btn" class="btn-secondary btn-sm">Apply Range</button>
+              </div>
+
+              <label class="toggle-label">
+                <input type="checkbox" id="bingo-auto-elim" checked />
+                <span>Auto-Eliminate Drawn Numbers</span>
+              </label>
+            </div>
+
+            <div class="bingo-draw-area">
+              <div class="bingo-current" aria-live="polite">
+                <span class="label">Drawn</span>
+                <span id="bingo-current-num" class="bingo-current-num">—</span>
+              </div>
+              <span id="bingo-remaining" class="bingo-remaining">75 / 75 remaining</span>
+
+              <div class="stage-actions">
+                <button type="button" id="bingo-reset-btn" class="btn-secondary btn-icon" aria-label="Reset number pool" title="Reset Pool">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+                <button type="button" id="bingo-draw-btn" class="btn-primary">Draw Number</button>
+              </div>
+            </div>
+
+            <div id="bingo-board" class="bingo-board" aria-label="Number board"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- RIGHT SIDEBAR: SESSION HISTORY -->
+      <aside class="card history-card" aria-label="Session history">
+        <div class="history-header">
+          <h2 class="history-title">Session History</h2>
+          <span id="history-count" class="badge">0</span>
         </div>
-        <ul id="participant-list" class="participant-list"></ul>
+
+        <div class="history-controls">
+          <button type="button" id="undo-btn" class="btn-secondary btn-sm" disabled>Undo Last</button>
+          <button type="button" id="clear-history-btn" class="btn-secondary btn-sm" disabled>Clear</button>
+          <button type="button" id="reset-pool-btn" class="btn-secondary btn-sm">Reset Pool</button>
+        </div>
+
+        <ul id="history-list" class="history-list"></ul>
       </aside>
-    </div>
-  </main>
-
-  <div
-    id="winner-modal"
-    class="modal-backdrop"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="winner-label"
-  >
-    <div class="modal">
-      <div>
-        <p id="winner-label" class="modal-label">Winner</p>
-        <p id="winner-text" class="modal-winner"></p>
-      </div>
-      <div class="modal-actions">
-        <button type="button" id="modal-spin-btn" class="btn-modal-spin">Spin Again</button>
-        <div class="modal-actions-row">
-          <button type="button" id="modal-remove-btn" class="btn-modal-remove">Remove Winner</button>
-          <button type="button" id="modal-reset-btn" class="btn-modal-reset">Reset</button>
-        </div>
-      </div>
     </div>
   </div>
 </body>

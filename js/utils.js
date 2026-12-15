@@ -1,32 +1,12 @@
-window.RaffleUtils = (function () {
+window.CoinFlipUtils = (function () {
   const SLICE_PALETTE = [
-    "#1b7a34",
-    "#d62828",
-    "#f4c430",
-    "#ffffff",
-    "#0f5223",
-    "#9ef01a"
+    "#e11d48",
+    "#27272f",
+    "#f4f4f6",
+    "#9f1239",
+    "#3f3f46",
+    "#fb7185"
   ];
-
-  function parseInput(raw) {
-    const trimmed = raw.trim();
-    if (!trimmed) return [];
-
-    if (/^\d+$/.test(trimmed)) {
-      const n = parseInt(trimmed, 10);
-      if (n <= 0) return [];
-      const list = [];
-      for (let i = 1; i <= n; i++) {
-        list.push(String(i));
-      }
-      return list;
-    }
-
-    return trimmed
-      .split(/[,\r\n]+/)
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0);
-  }
 
   function secureRandom() {
     if (window.crypto && window.crypto.getRandomValues) {
@@ -37,6 +17,10 @@ window.RaffleUtils = (function () {
     return Math.random();
   }
 
+  function randInt(min, max) {
+    return Math.floor(secureRandom() * (max - min + 1)) + min;
+  }
+
   function easeOutQuart(t) {
     return 1 - Math.pow(1 - t, 4);
   }
@@ -45,15 +29,29 @@ window.RaffleUtils = (function () {
     return ((idx % count) + count) % count;
   }
 
+  function parseInput(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (/^\d+$/.test(trimmed)) {
+      const n = parseInt(trimmed, 10);
+      if (n <= 0) return [];
+      const list = [];
+      for (let i = 1; i <= n; i++) list.push(String(i));
+      return list;
+    }
+    return trimmed
+      .split(/[,\r\n]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+  }
+
   function getSliceColors(count) {
     const colors = [];
     const len = SLICE_PALETTE.length;
     for (let i = 0; i < count; i++) {
-      let colorIndex = i % len;
-      if (i === count - 1 && count > 1 && colorIndex === 0) {
-        colorIndex = 1;
-      }
-      colors.push(SLICE_PALETTE[colorIndex]);
+      let idx = i % len;
+      if (i === count - 1 && count > 1 && idx === 0) idx = 1;
+      colors.push(SLICE_PALETTE[idx]);
     }
     return colors;
   }
@@ -62,15 +60,16 @@ window.RaffleUtils = (function () {
     const r = parseInt(hex.slice(1, 3), 16);
     const g = parseInt(hex.slice(3, 5), 16);
     const b = parseInt(hex.slice(5, 7), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.6 ? "#0a3615" : "#ffffff";
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? "#0b0b0d" : "#f4f4f6";
   }
 
   return {
-    parseInput,
     secureRandom,
+    randInt,
     easeOutQuart,
     wrapIndex,
+    parseInput,
     getSliceColors,
     getContrastTextColor
   };
