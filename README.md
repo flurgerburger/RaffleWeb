@@ -2,7 +2,7 @@
 
 A zero-dependency, dark-mode randomizer and probability toolkit built with vanilla HTML, CSS, and JavaScript.
 # Website Link: 
-https://rafflewebsite.vercel.app/
+https://coinflipweb.vercel.app/
 
 ## Features
 
