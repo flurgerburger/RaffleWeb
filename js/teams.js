@@ -52,7 +52,13 @@ window.createTeamsTool = function createTeamsTool(ctxApp) {
       );
     }
     if (style === "squads") {
-      const shuffled = shuffleArray(SQUAD_NAMES);
+      const combos = [];
+      COLOR_NAMES.forEach((color) => {
+        SQUAD_NAMES.forEach((squad) => {
+          combos.push(`${color} ${squad}`);
+        });
+      });
+      const shuffled = shuffleArray(combos);
       return Array.from({ length: numTeams }, (_, i) =>
         i < shuffled.length ? shuffled[i] : `Squad ${i + 1}`
       );
