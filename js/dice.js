@@ -446,6 +446,9 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
   return {
     updateUI,
+    triggerPrimary() {
+      if (!diceRollBtn.disabled) diceRollBtn.click();
+    },
     getFairnessStats() {
       const faces = getActiveFaces();
       const nums = faces.map(Number).filter((n) => !Number.isNaN(n));

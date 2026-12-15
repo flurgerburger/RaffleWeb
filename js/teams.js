@@ -1,16 +1,188 @@
 window.createTeamsTool = function createTeamsTool(ctxApp) {
-  const { parseInput, shuffleArray, formatPct } = window.CoinFlipUtils;
+  const { parseInput, shuffleArray, randInt, formatPct } = window.CoinFlipUtils;
   const Sound = window.CoinFlipSound;
 
+  const COLOR_NAMES = [
+    "Crimson",
+    "Obsidian",
+    "Gold",
+    "Silver",
+    "Ember",
+    "Onyx",
+    "Scarlet",
+    "Slate",
+    "Cobalt",
+    "Ash"
+  ];
+  const SQUAD_NAMES = [
+    "Vanguard",
+    "Apex",
+    "Phantom",
+    "Shadow",
+    "Titan",
+    "Nova",
+    "Pulse",
+    "Specter",
+    "Raptors",
+    "Helios"
+  ];
+
+  const importRaffleBtn = document.getElementById("teams-import-raffle-btn");
   const teamsInput = document.getElementById("teams-input");
   const teamsModeSelect = document.querySelectorAll("[data-team-mode]");
   const teamsValueInput = document.getElementById("teams-value");
   const teamsValueLabel = document.getElementById("teams-value-label");
+  const namingSelect = document.getElementById("teams-naming-select");
+  const captainToggle = document.getElementById("teams-captain-toggle");
+  const keepApartInput = document.getElementById("teams-keep-apart");
   const teamsGenerateBtn = document.getElementById("teams-generate-btn");
+  const teamsCopyBtn = document.getElementById("teams-copy-btn");
   const teamsOutput = document.getElementById("teams-output");
 
-  let splitMode = "count"; // "count" (N teams) | "size" (groups of M)
+  let splitMode = "count";
+  let currentTeams = []; // Array of { name: string, members: { name: string, isCaptain: boolean }[] }
+  let selectedSwap = null; // { teamIdx, memberIdx } | null
   let lastTeamSummary = { people: 0, teams: 0 };
+
+  function getTeamNames(numTeams) {
+    const style = namingSelect.value;
+    if (style === "colors") {
+      return Array.from({ length: numTeams }, (_, i) =>
+        i < COLOR_NAMES.length ? COLOR_NAMES[i] : `Team ${i + 1}`
+      );
+    }
+    if (style === "squads") {
+      const shuffled = shuffleArray(SQUAD_NAMES);
+      return Array.from({ length: numTeams }, (_, i) =>
+        i < shuffled.length ? shuffled[i] : `Squad ${i + 1}`
+      );
+    }
+    return Array.from({ length: numTeams }, (_, i) => `Team ${i + 1}`);
+  }
+
+  function renderEmpty() {
+    teamsOutput.innerHTML =
+      '<div class="pool-empty">Tip: Paste comma- or newline-separated names (or import from Raffle) and click Split Teams.</div>';
+  }
+
+  function renderTeams() {
+    if (currentTeams.length === 0) {
+      renderEmpty();
+      teamsCopyBtn.disabled = true;
+      ctxApp.refreshContextControls();
+      return;
+    }
+
+    teamsOutput.innerHTML = "";
+    currentTeams.forEach((team, tIdx) => {
+      const box = document.createElement("div");
+      box.className = "team-box";
+
+      const title = document.createElement("div");
+      title.className = "team-title";
+      title.textContent = `${team.name} (${team.members.length})`;
+
+      const ul = document.createElement("ul");
+      ul.className = "team-members";
+
+      team.members.forEach((member, mIdx) => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isSelected =
+          selectedSwap && selectedSwap.teamIdx === tIdx && selectedSwap.memberIdx === mIdx;
+        btn.className = "team-member-btn" + (isSelected ? " is-selected" : "");
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = member.name;
+        btn.appendChild(nameSpan);
+
+        if (member.isCaptain) {
+          const cap = document.createElement("span");
+          cap.className = "captain-badge";
+          cap.textContent = "★";
+          cap.title = "Team Captain";
+          btn.appendChild(cap);
+        }
+
+        btn.addEventListener("click", () => handleMemberClick(tIdx, mIdx));
+        li.appendChild(btn);
+        ul.appendChild(li);
+      });
+
+      box.appendChild(title);
+      box.appendChild(ul);
+      teamsOutput.appendChild(box);
+    });
+
+    teamsCopyBtn.disabled = false;
+    ctxApp.refreshContextControls();
+  }
+
+  function handleMemberClick(tIdx, mIdx) {
+    if (ctxApp.isBusy()) return;
+    if (!selectedSwap) {
+      selectedSwap = { teamIdx: tIdx, memberIdx: mIdx };
+      renderTeams();
+      return;
+    }
+
+    if (selectedSwap.teamIdx === tIdx && selectedSwap.memberIdx === mIdx) {
+      selectedSwap = null;
+      renderTeams();
+      return;
+    }
+
+    const a = currentTeams[selectedSwap.teamIdx].members[selectedSwap.memberIdx];
+    const b = currentTeams[tIdx].members[mIdx];
+    currentTeams[selectedSwap.teamIdx].members[selectedSwap.memberIdx] = b;
+    currentTeams[tIdx].members[mIdx] = a;
+    selectedSwap = null;
+    Sound.tick();
+    renderTeams();
+  }
+
+  function formatTeamsText() {
+    return currentTeams
+      .map((team) => {
+        const lines = team.members.map((m) => (m.isCaptain ? `- ★ ${m.name} (Captain)` : `- ${m.name}`));
+        return `**${team.name}**\n${lines.join("\n")}`;
+      })
+      .join("\n\n");
+  }
+
+  function copyTeamsToClipboard(triggerBtn) {
+    if (currentTeams.length === 0) return;
+    const text = formatTeamsText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        if (triggerBtn) {
+          const prev = triggerBtn.textContent;
+          triggerBtn.textContent = "Copied!";
+          setTimeout(() => (triggerBtn.textContent = prev), 1400);
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function refreshRaffleImportButton() {
+    const activeNames = ctxApp.getRaffleActiveNames();
+    importRaffleBtn.textContent = `Import Active Raffle Pool (${activeNames.length})`;
+    importRaffleBtn.disabled = ctxApp.isBusy() || activeNames.length === 0;
+  }
+
+  function updateUI() {
+    const busy = ctxApp.isBusy();
+    const names = parseInput(teamsInput.value);
+    teamsGenerateBtn.disabled = busy || names.length === 0;
+    teamsInput.disabled = busy;
+    teamsValueInput.disabled = busy;
+    namingSelect.disabled = busy;
+    captainToggle.disabled = busy;
+    keepApartInput.disabled = busy;
+    teamsCopyBtn.disabled = busy || currentTeams.length === 0;
+    refreshRaffleImportButton();
+  }
 
   teamsModeSelect.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -21,17 +193,16 @@ window.createTeamsTool = function createTeamsTool(ctxApp) {
     });
   });
 
-  function renderEmpty() {
-    teamsOutput.innerHTML =
-      '<div class="pool-empty">Tip: Paste comma- or newline-separated names and click Split Teams.</div>';
-  }
-
-  function updateUI() {
-    const names = parseInput(teamsInput.value);
-    teamsGenerateBtn.disabled = ctxApp.isBusy() || names.length === 0;
-  }
+  importRaffleBtn.addEventListener("click", () => {
+    if (ctxApp.isBusy()) return;
+    const activeNames = ctxApp.getRaffleActiveNames();
+    if (activeNames.length === 0) return;
+    teamsInput.value = activeNames.join("\n");
+    updateUI();
+  });
 
   teamsInput.addEventListener("input", updateUI);
+  teamsCopyBtn.addEventListener("click", () => copyTeamsToClipboard(teamsCopyBtn));
 
   teamsGenerateBtn.addEventListener("click", () => {
     if (ctxApp.isBusy()) return;
@@ -42,41 +213,50 @@ window.createTeamsTool = function createTeamsTool(ctxApp) {
     const val = Math.max(1, Number.isNaN(rawVal) ? 2 : rawVal);
     teamsValueInput.value = String(val);
 
-    const shuffled = shuffleArray(names);
     const numTeams =
       splitMode === "count"
-        ? Math.min(shuffled.length, val)
-        : Math.max(1, Math.ceil(shuffled.length / val));
+        ? Math.min(names.length, val)
+        : Math.max(1, Math.ceil(names.length / val));
 
-    const groups = Array.from({ length: numTeams }, () => []);
-    shuffled.forEach((person, idx) => {
-      groups[idx % numTeams].push(person);
+    const keepApartSet = new Set(
+      parseInput(keepApartInput.value).map((n) => n.toLowerCase())
+    );
+
+    const apartList = [];
+    const regularList = [];
+    names.forEach((n) => {
+      if (keepApartSet.has(n.toLowerCase())) apartList.push(n);
+      else regularList.push(n);
     });
 
-    teamsOutput.innerHTML = "";
-    groups.forEach((members, idx) => {
-      const box = document.createElement("div");
-      box.className = "team-box";
+    const shuffledApart = shuffleArray(apartList);
+    const shuffledRegular = shuffleArray(regularList);
+    const ordered = shuffledApart.concat(shuffledRegular);
 
-      const title = document.createElement("div");
-      title.className = "team-title";
-      title.textContent = `Team ${idx + 1} (${members.length})`;
+    const buckets = Array.from({ length: numTeams }, () => []);
+    ordered.forEach((person, idx) => {
+      buckets[idx % numTeams].push({ name: person, isCaptain: false });
+    });
 
-      const ul = document.createElement("ul");
-      ul.className = "team-members";
-      members.forEach((m) => {
-        const li = document.createElement("li");
-        li.textContent = m;
-        ul.appendChild(li);
+    if (captainToggle.checked) {
+      buckets.forEach((members) => {
+        if (members.length > 0) {
+          const capIdx = randInt(0, members.length - 1);
+          members[capIdx].isCaptain = true;
+        }
       });
+    }
 
-      box.appendChild(title);
-      box.appendChild(ul);
-      teamsOutput.appendChild(box);
-    });
+    const teamNames = getTeamNames(numTeams);
+    currentTeams = buckets.map((members, i) => ({
+      name: teamNames[i],
+      members
+    }));
+    selectedSwap = null;
+
+    renderTeams();
 
     lastTeamSummary = { people: names.length, teams: numTeams };
-    const summaryText = groups.map((g, i) => `T${i + 1}: ${g.join(", ")}`).join(" | ");
     ctxApp.addHistory(
       "teams",
       "Teams",
@@ -92,6 +272,12 @@ window.createTeamsTool = function createTeamsTool(ctxApp) {
 
   return {
     updateUI,
+    refreshRaffleImportButton,
+    hasTeams: () => currentTeams.length > 0,
+    copyTeams: copyTeamsToClipboard,
+    triggerPrimary() {
+      if (!teamsGenerateBtn.disabled) teamsGenerateBtn.click();
+    },
     getFairnessStats() {
       return [
         { label: "Shuffle Algorithm", value: "Fisher-Yates + crypto.getRandomValues()" },

@@ -2,99 +2,296 @@ window.createCoinTool = function createCoinTool(ctxApp) {
   const { randInt, formatPct } = window.CoinFlipUtils;
   const Sound = window.CoinFlipSound;
 
+  const labelAInput = document.getElementById("coin-label-a");
+  const labelBInput = document.getElementById("coin-label-b");
+  const presetBtns = document.querySelectorAll("[data-coin-preset]");
   const coinQtyBtns = document.querySelectorAll("[data-coin-qty]");
+  const seriesBtns = document.querySelectorAll("[data-coin-series]");
+  const callBtns = document.querySelectorAll("[data-coin-call]");
+  const callABtn = document.getElementById("coin-call-a-btn");
+  const callBBtn = document.getElementById("coin-call-b-btn");
+  const scoreboardEl = document.getElementById("coin-scoreboard");
   const coinsTray = document.getElementById("coins-tray");
   const coinFlipBtn = document.getElementById("coin-flip-btn");
   const coinSummary = document.getElementById("coin-summary");
 
   let coinQty = 1;
-  let totalHeads = 0;
-  let totalTails = 0;
+  let savedSingleQty = 1;
+  let seriesTarget = 1; // 1 = Single Flip, 3 = Best of 3, 5 = Best of 5
+  let seriesScoreA = 0;
+  let seriesScoreB = 0;
+  let seriesOver = false;
+
+  let callPrediction = "off"; // "off" | "A" | "B"
+  let currentStreak = 0;
+  let longestStreak = 0;
+
+  let totalA = 0;
+  let totalB = 0;
+
+  function getLabels() {
+    const a = labelAInput.value.trim() || "HEADS";
+    const b = labelBInput.value.trim() || "TAILS";
+    return { a, b };
+  }
+
+  function getShortFace(label) {
+    if (label.length <= 4) return label.toUpperCase();
+    return label.slice(0, 1).toUpperCase();
+  }
+
+  function syncLabelUI() {
+    const { a, b } = getLabels();
+    callABtn.textContent = a;
+    callBBtn.textContent = b;
+    renderScoreboard();
+  }
+
+  function renderScoreboard() {
+    if (seriesTarget === 1) {
+      scoreboardEl.classList.add("is-hidden");
+      return;
+    }
+    scoreboardEl.classList.remove("is-hidden");
+    const winsNeeded = Math.ceil(seriesTarget / 2);
+    const { a, b } = getLabels();
+
+    const pipsA = "●".repeat(seriesScoreA) + "○".repeat(Math.max(0, winsNeeded - seriesScoreA));
+    const pipsB = "●".repeat(seriesScoreB) + "○".repeat(Math.max(0, winsNeeded - seriesScoreB));
+
+    scoreboardEl.innerHTML =
+      `<div class="coin-score-side"><span>${escapeHtml(a)}</span><span class="coin-pips">${pipsA}</span></div>` +
+      `<span class="hint">Best of ${seriesTarget}</span>` +
+      `<div class="coin-score-side"><span class="coin-pips">${pipsB}</span><span>${escapeHtml(b)}</span></div>`;
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
   function renderCoins(results, flipping) {
+    const { a, b } = getLabels();
+    const qtyToRender = seriesTarget > 1 ? 1 : coinQty;
     coinsTray.innerHTML = "";
-    for (let i = 0; i < coinQty; i++) {
-      const val = results ? results[i] : i % 2 === 0 ? "H" : "T";
+    for (let i = 0; i < qtyToRender; i++) {
+      const side = results ? results[i] : i % 2 === 0 ? "A" : "B";
+      const label = side === "A" ? a : b;
       const div = document.createElement("div");
-      div.className = "coin " + (val === "H" ? "is-heads" : "is-tails") + (flipping ? " is-flipping" : "");
+      div.className =
+        "coin " +
+        (side === "A" ? "is-heads" : "is-tails") +
+        (flipping ? " is-flipping" : "");
+
       const face = document.createElement("span");
       face.className = "coin-face";
-      face.textContent = val;
+      face.textContent = getShortFace(label);
+
       const sub = document.createElement("span");
       sub.className = "coin-sub";
-      sub.textContent = val === "H" ? "Heads" : "Tails";
+      sub.textContent = label;
+
       div.appendChild(face);
       div.appendChild(sub);
       coinsTray.appendChild(div);
     }
   }
 
-  coinQtyBtns.forEach((btn) => {
+  function resetSeries() {
+    seriesScoreA = 0;
+    seriesScoreB = 0;
+    seriesOver = false;
+    renderScoreboard();
+    coinSummary.textContent = seriesTarget > 1 ? `Best of ${seriesTarget} ready.` : "Ready to flip.";
+    ctxApp.refreshContextControls();
+  }
+
+  labelAInput.addEventListener("input", () => {
+    syncLabelUI();
+    renderCoins(null, false);
+  });
+
+  labelBInput.addEventListener("input", () => {
+    syncLabelUI();
+    renderCoins(null, false);
+  });
+
+  presetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       if (ctxApp.isBusy()) return;
+      const [a, b] = btn.dataset.coinPreset.split("|");
+      labelAInput.value = a;
+      labelBInput.value = b;
+      syncLabelUI();
+      renderCoins(null, false);
+    });
+  });
+
+  coinQtyBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (ctxApp.isBusy() || seriesTarget > 1) return;
       coinQty = parseInt(btn.dataset.coinQty, 10);
+      savedSingleQty = coinQty;
       coinQtyBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
       renderCoins(null, false);
     });
   });
 
+  seriesBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (ctxApp.isBusy()) return;
+      const next = parseInt(btn.dataset.coinSeries, 10);
+      if (seriesTarget === 1 && next > 1) {
+        savedSingleQty = coinQty;
+        coinQty = 1;
+      } else if (seriesTarget > 1 && next === 1) {
+        coinQty = savedSingleQty;
+      }
+      seriesTarget = next;
+      seriesBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+      coinQtyBtns.forEach((b) => b.classList.toggle("is-active", Number(b.dataset.coinQty) === coinQty));
+      resetSeries();
+      renderCoins(null, false);
+      updateUI();
+      ctxApp.refreshContextControls();
+    });
+  });
+
+  callBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (ctxApp.isBusy()) return;
+      callPrediction = btn.dataset.coinCall;
+      callBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+    });
+  });
+
   coinFlipBtn.addEventListener("click", () => {
     if (ctxApp.isBusy()) return;
+    if (seriesTarget > 1 && seriesOver) {
+      resetSeries();
+    }
+
     ctxApp.setBusy(true);
     Sound.flip();
 
+    const activeQty = seriesTarget > 1 ? 1 : coinQty;
     const results = [];
-    for (let i = 0; i < coinQty; i++) {
-      results.push(randInt(0, 1) === 0 ? "H" : "T");
+    for (let i = 0; i < activeQty; i++) {
+      results.push(randInt(0, 1) === 0 ? "A" : "B");
     }
 
     renderCoins(results, true);
     setTimeout(() => {
       renderCoins(results, false);
-      const heads = results.filter((r) => r === "H").length;
-      const tails = results.length - heads;
-      totalHeads += heads;
-      totalTails += tails;
+      const { a, b } = getLabels();
+      const countA = results.filter((r) => r === "A").length;
+      const countB = results.length - countA;
+      totalA += countA;
+      totalB += countB;
 
-      const label = results.map((r) => (r === "H" ? "Heads" : "Tails")).join(", ");
-      coinSummary.innerHTML = `<strong>${heads} Heads</strong> · <strong>${tails} Tails</strong>`;
+      let summaryText = "";
+      let historyValue = "";
+
+      if (seriesTarget > 1) {
+        const winnerSide = results[0];
+        const winnerLabel = winnerSide === "A" ? a : b;
+        if (winnerSide === "A") seriesScoreA++;
+        else seriesScoreB++;
+
+        const winsNeeded = Math.ceil(seriesTarget / 2);
+        if (seriesScoreA >= winsNeeded || seriesScoreB >= winsNeeded) {
+          seriesOver = true;
+          summaryText = `<strong>${escapeHtml(winnerLabel)} wins the Best of ${seriesTarget} series</strong> (${seriesScoreA}–${seriesScoreB})!`;
+          historyValue = `${winnerLabel} won Best of ${seriesTarget} (${seriesScoreA}-${seriesScoreB})`;
+        } else {
+          summaryText = `Round: <strong>${escapeHtml(winnerLabel)}</strong> · Score ${seriesScoreA}–${seriesScoreB}`;
+          historyValue = `${winnerLabel} (${seriesScoreA}-${seriesScoreB})`;
+        }
+        renderScoreboard();
+      } else if (activeQty === 1) {
+        const winnerLabel = results[0] === "A" ? a : b;
+        summaryText = `Result: <strong>${escapeHtml(winnerLabel)}</strong>`;
+        historyValue = winnerLabel;
+      } else {
+        summaryText = `<strong>${countA} ${escapeHtml(a)}</strong> · <strong>${countB} ${escapeHtml(b)}</strong>`;
+        historyValue = `${countA} ${a} / ${countB} ${b}`;
+      }
+
+      if (callPrediction !== "off") {
+        const majoritySide = countA >= countB ? "A" : "B";
+        if (countA === countB) {
+          summaryText += ` · Call tied`;
+        } else if (majoritySide === callPrediction) {
+          currentStreak++;
+          if (currentStreak > longestStreak) longestStreak = currentStreak;
+          summaryText += ` · Correct call! (Streak: ${currentStreak})`;
+        } else {
+          currentStreak = 0;
+          summaryText += ` · Missed call`;
+        }
+      }
+
+      coinSummary.innerHTML = summaryText;
       ctxApp.addHistory(
         "coin",
         "Coin",
-        coinQty === 1 ? label : `${heads}H / ${tails}T (${results.join("")})`,
-        `50.00% per coin · ${coinQty} flipped`
+        historyValue,
+        `50.00% per coin · ${activeQty} flipped`
       );
       Sound.chime();
       ctxApp.setBusy(false);
     }, 420);
   });
 
+  function updateUI() {
+    const busy = ctxApp.isBusy();
+    coinFlipBtn.disabled = busy;
+    coinQtyBtns.forEach((b) => (b.disabled = busy || seriesTarget > 1));
+    seriesBtns.forEach((b) => (b.disabled = busy));
+    callBtns.forEach((b) => (b.disabled = busy));
+    presetBtns.forEach((b) => (b.disabled = busy));
+    labelAInput.disabled = busy;
+    labelBInput.disabled = busy;
+  }
+
+  syncLabelUI();
   renderCoins(null, false);
 
   return {
-    updateUI() {
-      const busy = ctxApp.isBusy();
-      coinFlipBtn.disabled = busy;
-      coinQtyBtns.forEach((b) => (b.disabled = busy));
+    updateUI,
+    resetSeries,
+    isSeriesMode: () => seriesTarget > 1,
+    triggerPrimary() {
+      if (!coinFlipBtn.disabled) coinFlipBtn.click();
     },
     getFairnessStats() {
-      const total = totalHeads + totalTails;
+      const { a, b } = getLabels();
+      const total = totalA + totalB;
       return [
         { label: "RNG Source", value: "crypto.getRandomValues()" },
-        { label: "Theoretical Odds", value: "50.00% H / 50.00% T" },
+        { label: "Theoretical Odds", value: `50.00% ${a} / 50.00% ${b}` },
         {
-          label: "Observed Heads",
-          value: total > 0 ? `${totalHeads} / ${total} (${formatPct(totalHeads, total)})` : "0 / 0"
+          label: `Observed ${a}`,
+          value: total > 0 ? `${totalA} / ${total} (${formatPct(totalA, total)})` : "0 / 0"
         },
         {
-          label: "Observed Tails",
-          value: total > 0 ? `${totalTails} / ${total} (${formatPct(totalTails, total)})` : "0 / 0"
+          label: `Observed ${b}`,
+          value: total > 0 ? `${totalB} / ${total} (${formatPct(totalB, total)})` : "0 / 0"
+        },
+        {
+          label: "Call-It Streak",
+          value: `${currentStreak} current · ${longestStreak} best`
         }
       ];
     },
     resetStats() {
-      totalHeads = 0;
-      totalTails = 0;
+      totalA = 0;
+      totalB = 0;
+      currentStreak = 0;
+      longestStreak = 0;
     }
   };
 };

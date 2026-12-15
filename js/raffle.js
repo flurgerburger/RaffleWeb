@@ -614,6 +614,12 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   return {
     updateUI,
     restorePool,
+    getActiveNames() {
+      return getActiveEntries().map((e) => e.name);
+    },
+    triggerPrimary() {
+      if (!raffleSpinBtn.disabled) raffleSpinBtn.click();
+    },
     onActivate() {
       if (mode === "wheel") resizeWheel();
     },

@@ -223,6 +223,7 @@ button:disabled {
 
 input[type="number"],
 input[type="text"],
+select,
 textarea {
   background-color: var(--surface-inner);
   border: 1px solid var(--border);
@@ -236,15 +237,27 @@ textarea {
 
 input[type="number"]:focus,
 input[type="text"]:focus,
+select:focus,
 textarea:focus {
   border-color: var(--accent);
 }
 
 input[type="number"]:disabled,
 input[type="text"]:disabled,
+select:disabled,
 textarea:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.select-input,
+.text-input {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+}
+
+.is-hidden {
+  display: none !important;
 }
 
 /* Raffle Layout */
@@ -732,7 +745,43 @@ canvas {
 }
 
 .coin.is-flipping {
-  transform: rotateY(540deg) scale(1.06);
+  transform: rotateY(720deg) scale(1.06);
+}
+
+.coin-faces-config {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.coin-scoreboard {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  background-color: var(--surface-inner);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.coin-score-side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coin-pips {
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  font-size: 0.95rem;
 }
 
 .coin-face {
@@ -994,6 +1043,61 @@ canvas {
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.875rem;
+}
+
+.teams-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.teams-output-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.team-member-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.team-member-btn:hover {
+  border-color: var(--accent);
+}
+
+.team-member-btn.is-selected {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.captain-badge {
+  color: var(--accent);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.footer-hint {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-top: 0.25rem;
+  opacity: 0.8;
 }
 
 /* Right Sidebar: Dual-Scope History + Fairness Drawer */

@@ -107,6 +107,9 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     updateUI,
     resetPool,
     undoNumber,
+    triggerPrimary() {
+      if (!bingoDrawBtn.disabled) bingoDrawBtn.click();
+    },
     getFairnessStats() {
       const total = bingoMax - bingoMin + 1;
       const rem = bingoPool.length;

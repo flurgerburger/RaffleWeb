@@ -138,15 +138,55 @@
         <!-- 2. COIN TOSS -->
         <section id="panel-coin" class="tool-panel" aria-label="Coin Toss">
           <div class="card coin-stage">
-            <div class="option-row">
-              <span class="label">Coins</span>
-              <div id="coin-qty-group" class="pill-group" role="group" aria-label="Number of coins">
-                <button type="button" class="pill-btn is-active" data-coin-qty="1">1</button>
-                <button type="button" class="pill-btn" data-coin-qty="2">2</button>
-                <button type="button" class="pill-btn" data-coin-qty="3">3</button>
-                <button type="button" class="pill-btn" data-coin-qty="5">5</button>
+            <div class="coin-faces-config">
+              <div class="option-row">
+                <label class="inline-field">
+                  <span class="label">Side A</span>
+                  <input type="text" id="coin-label-a" class="expr-input" value="HEADS" maxlength="16" spellcheck="false" />
+                </label>
+                <label class="inline-field">
+                  <span class="label">Side B</span>
+                  <input type="text" id="coin-label-b" class="expr-input" value="TAILS" maxlength="16" spellcheck="false" />
+                </label>
+              </div>
+              <div class="option-row">
+                <button type="button" class="btn-secondary btn-sm" data-coin-preset="HEADS|TAILS">Heads / Tails</button>
+                <button type="button" class="btn-secondary btn-sm" data-coin-preset="YES|NO">Yes / No</button>
+                <button type="button" class="btn-secondary btn-sm" data-coin-preset="OPTION A|OPTION B">Option A / B</button>
               </div>
             </div>
+
+            <div class="option-row">
+              <div class="inline-field">
+                <span class="label">Coins</span>
+                <div id="coin-qty-group" class="pill-group" role="group" aria-label="Number of coins">
+                  <button type="button" class="pill-btn is-active" data-coin-qty="1">1</button>
+                  <button type="button" class="pill-btn" data-coin-qty="2">2</button>
+                  <button type="button" class="pill-btn" data-coin-qty="3">3</button>
+                  <button type="button" class="pill-btn" data-coin-qty="5">5</button>
+                </div>
+              </div>
+
+              <div class="inline-field">
+                <span class="label">Series</span>
+                <div id="coin-series-group" class="pill-group" role="group" aria-label="Series mode">
+                  <button type="button" class="pill-btn is-active" data-coin-series="1">Single Flip</button>
+                  <button type="button" class="pill-btn" data-coin-series="3">Best of 3</button>
+                  <button type="button" class="pill-btn" data-coin-series="5">Best of 5</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="label">Call It</span>
+              <div id="coin-call-group" class="pill-group" role="group" aria-label="Predict coin result">
+                <button type="button" class="pill-btn is-active" data-coin-call="off">Off</button>
+                <button type="button" id="coin-call-a-btn" class="pill-btn" data-coin-call="A">Heads</button>
+                <button type="button" id="coin-call-b-btn" class="pill-btn" data-coin-call="B">Tails</button>
+              </div>
+            </div>
+
+            <div id="coin-scoreboard" class="coin-scoreboard is-hidden" aria-live="polite"></div>
 
             <div id="coins-tray" class="coins-tray"></div>
 
@@ -261,6 +301,8 @@
         <section id="panel-teams" class="tool-panel" aria-label="Team Splitter">
           <div class="teams-grid">
             <div class="card raffle-inputs">
+              <button type="button" id="teams-import-raffle-btn" class="btn-secondary btn-sm">Import Active Raffle Pool (0)</button>
+
               <div class="field">
                 <label class="label" for="teams-input">Names</label>
                 <textarea id="teams-input" class="textarea" placeholder="Paste comma- or newline-separated names"
@@ -277,10 +319,33 @@
                 <input type="number" id="teams-value" class="num-input" min="1" max="50" value="2" />
               </label>
 
+              <div class="field">
+                <label class="label" for="teams-naming-select">Team Naming</label>
+                <select id="teams-naming-select" class="select-input">
+                  <option value="numbered">Numbered (Team 1, 2...)</option>
+                  <option value="colors">Colors (Crimson, Obsidian, Gold...)</option>
+                  <option value="squads">Random Squad Names</option>
+                </select>
+              </div>
+
+              <label class="toggle-label">
+                <input type="checkbox" id="teams-captain-toggle" />
+                <span>Assign Random Captain (★)</span>
+              </label>
+
+              <div class="field">
+                <label class="label" for="teams-keep-apart">Keep Apart (Optional)</label>
+                <input type="text" id="teams-keep-apart" class="text-input" placeholder="e.g. Alice, Bob" spellcheck="false" />
+              </div>
+
               <button type="button" id="teams-generate-btn" class="btn-primary" disabled>Split Teams</button>
             </div>
 
-            <div class="card">
+            <div class="card teams-stage-card">
+              <div class="teams-output-header">
+                <span class="hint" id="teams-swap-hint">Tip: Click any two players across teams to swap them.</span>
+                <button type="button" id="teams-copy-btn" class="btn-secondary btn-sm" disabled>Copy Teams</button>
+              </div>
               <div id="teams-output" class="teams-output"></div>
             </div>
           </div>
@@ -304,6 +369,8 @@
 
           <div class="history-controls">
             <button type="button" id="undo-removal-btn" class="btn-secondary btn-sm" disabled>Undo Last Removal</button>
+            <button type="button" id="history-reset-series-btn" class="btn-secondary btn-sm is-hidden">Reset Series</button>
+            <button type="button" id="history-copy-teams-btn" class="btn-secondary btn-sm is-hidden" disabled>Copy Teams</button>
             <button type="button" id="clear-history-btn" class="btn-secondary btn-sm" disabled>Clear Tab</button>
             <button type="button" id="export-btn" class="btn-secondary btn-sm">Export</button>
             <button type="button" id="import-btn" class="btn-secondary btn-sm">Import</button>
@@ -322,6 +389,8 @@
         </div>
       </aside>
     </div>
+
+    <footer class="footer-hint">Shortcuts: 1–5 switch tabs · Space run primary action</footer>
   </div>
 
   <!-- CUSTOM DIE BUILDER MODAL -->

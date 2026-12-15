@@ -1,5 +1,6 @@
 (function () {
   const Sound = window.CoinFlipSound;
+  const TOOL_ORDER = ["raffle", "coin", "dice", "bingo", "teams"];
 
   let activeTool = "raffle";
   let historyScope = "current"; // "current" | "all"
@@ -17,6 +18,8 @@
   const historyList = document.getElementById("history-list");
   const historyCount = document.getElementById("history-count");
   const undoRemovalBtn = document.getElementById("undo-removal-btn");
+  const resetSeriesBtn = document.getElementById("history-reset-series-btn");
+  const copyTeamsBtn = document.getElementById("history-copy-teams-btn");
   const clearHistoryBtn = document.getElementById("clear-history-btn");
   const exportBtn = document.getElementById("export-btn");
   const importBtn = document.getElementById("import-btn");
@@ -26,31 +29,49 @@
   const fairnessBody = document.getElementById("fairness-body");
   const fairnessChevron = document.getElementById("fairness-chevron");
 
+  const tools = {};
+
   const ctxApp = {
     isBusy: () => busy,
     getActiveTool: () => activeTool,
     setBusy,
     addHistory,
     pushRemovalUndo,
-    refreshFairness
+    refreshFairness,
+    refreshContextControls,
+    getRaffleActiveNames: () => (tools.raffle ? tools.raffle.getActiveNames() : [])
   };
 
-  const tools = {};
   tools.raffle = window.createRaffleTool(ctxApp);
   tools.coin = window.createCoinTool(ctxApp);
   tools.dice = window.createDiceTool(ctxApp);
   tools.bingo = window.createBingoTool(ctxApp);
   tools.teams = window.createTeamsTool(ctxApp);
 
+  function refreshContextControls() {
+    const showUndo = activeTool === "raffle" || activeTool === "bingo";
+    const showResetSeries = activeTool === "coin" && tools.coin.isSeriesMode();
+    const showCopyTeams = activeTool === "teams";
+
+    undoRemovalBtn.classList.toggle("is-hidden", !showUndo);
+    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+
+    resetSeriesBtn.classList.toggle("is-hidden", !showResetSeries);
+    resetSeriesBtn.disabled = busy;
+
+    copyTeamsBtn.classList.toggle("is-hidden", !showCopyTeams);
+    copyTeamsBtn.disabled = busy || !tools.teams.hasTeams();
+  }
+
   function setBusy(nextBusy) {
     busy = nextBusy;
     navTabs.forEach((btn) => (btn.disabled = busy));
     historyScopeTabs.forEach((btn) => (btn.disabled = busy));
-    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
     clearHistoryBtn.disabled = busy || getVisibleHistory().length === 0;
     exportBtn.disabled = busy;
     importBtn.disabled = busy;
     Object.values(tools).forEach((t) => t.updateUI());
+    refreshContextControls();
   }
 
   function setActiveTool(tool) {
@@ -67,8 +88,12 @@
     if (tools[tool] && typeof tools[tool].onActivate === "function") {
       tools[tool].onActivate();
     }
+    if (tool === "teams") {
+      tools.teams.refreshRaffleImportButton();
+    }
     renderHistory();
     refreshFairness();
+    refreshContextControls();
   }
 
   function addHistory(toolKey, badgeLabel, value, auditInfo) {
@@ -93,7 +118,7 @@
 
   function pushRemovalUndo(action) {
     removalUndoStack.push(action);
-    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+    refreshContextControls();
   }
 
   function getVisibleHistory() {
@@ -196,8 +221,16 @@
     } else if (action.type === "bingo") {
       tools.bingo.undoNumber(action.num);
     }
-    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+    refreshContextControls();
     refreshFairness();
+  });
+
+  resetSeriesBtn.addEventListener("click", () => {
+    if (!busy) tools.coin.resetSeries();
+  });
+
+  copyTeamsBtn.addEventListener("click", () => {
+    tools.teams.copyTeams(copyTeamsBtn);
   });
 
   clearHistoryBtn.addEventListener("click", () => {
@@ -277,7 +310,6 @@
             renderHistory();
           }
         } else {
-          // CSV or plain text list -> load into Raffle
           tools.raffle.importState({ rawInput: text });
           setActiveTool("raffle");
         }
@@ -288,7 +320,35 @@
     reader.readAsText(file);
   });
 
+  // Global keyboard shortcuts (1-5 switch tabs, Space triggers primary action)
+  document.addEventListener("keydown", (e) => {
+    const tag = document.activeElement ? document.activeElement.tagName : "";
+    const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (isTyping) return;
+
+    // Ignore shortcuts when a modal is open
+    if (document.querySelector(".modal-backdrop.is-open")) return;
+
+    if (e.key >= "1" && e.key <= "5") {
+      const idx = parseInt(e.key, 10) - 1;
+      if (TOOL_ORDER[idx]) {
+        e.preventDefault();
+        setActiveTool(TOOL_ORDER[idx]);
+      }
+      return;
+    }
+
+    if (e.code === "Space" && tag !== "BUTTON") {
+      e.preventDefault();
+      const tool = tools[activeTool];
+      if (tool && typeof tool.triggerPrimary === "function") {
+        tool.triggerPrimary();
+      }
+    }
+  });
+
   renderHistory();
   refreshFairness();
+  refreshContextControls();
   window.initOnboardingTour(helpBtn);
 })();
