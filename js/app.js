@@ -1,38 +1,57 @@
 (function () {
+  const Sound = window.CoinFlipSound;
+
   let activeTool = "raffle";
+  let historyScope = "current"; // "current" | "all"
   let busy = false;
+  let drawSeq = 0;
   const sessionHistory = [];
+  const removalUndoStack = [];
 
   const navTabs = document.querySelectorAll(".nav-tab");
   const toolPanels = document.querySelectorAll(".tool-panel");
+  const soundToggleBtn = document.getElementById("sound-toggle-btn");
+  const helpBtn = document.getElementById("help-btn");
+
+  const historyScopeTabs = document.querySelectorAll("[data-history-scope]");
   const historyList = document.getElementById("history-list");
   const historyCount = document.getElementById("history-count");
-  const undoBtn = document.getElementById("undo-btn");
+  const undoRemovalBtn = document.getElementById("undo-removal-btn");
   const clearHistoryBtn = document.getElementById("clear-history-btn");
-  const resetPoolBtn = document.getElementById("reset-pool-btn");
+  const exportBtn = document.getElementById("export-btn");
+  const importBtn = document.getElementById("import-btn");
+  const importFileInput = document.getElementById("import-file-input");
+
+  const fairnessToggleBtn = document.getElementById("fairness-toggle-btn");
+  const fairnessBody = document.getElementById("fairness-body");
+  const fairnessChevron = document.getElementById("fairness-chevron");
 
   const ctxApp = {
     isBusy: () => busy,
     getActiveTool: () => activeTool,
     setBusy,
-    addHistory
+    addHistory,
+    pushRemovalUndo,
+    refreshFairness
   };
 
-  const raffleTool = window.createRaffleTool(ctxApp);
-  const coinTool = window.createCoinTool(ctxApp);
-  const diceTool = window.createDiceTool(ctxApp);
-  const bingoTool = window.createBingoTool(ctxApp);
+  const tools = {
+    raffle: window.createRaffleTool(ctxApp),
+    coin: window.createCoinTool(ctxApp),
+    dice: window.createDiceTool(ctxApp),
+    bingo: window.createBingoTool(ctxApp),
+    teams: window.createTeamsTool(ctxApp)
+  };
 
   function setBusy(nextBusy) {
     busy = nextBusy;
     navTabs.forEach((btn) => (btn.disabled = busy));
-    undoBtn.disabled = busy || sessionHistory.length === 0;
-    clearHistoryBtn.disabled = busy || sessionHistory.length === 0;
-    resetPoolBtn.disabled = busy;
-    raffleTool.updateUI();
-    coinTool.updateUI();
-    diceTool.updateUI();
-    bingoTool.updateUI();
+    historyScopeTabs.forEach((btn) => (btn.disabled = busy));
+    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+    clearHistoryBtn.disabled = busy || getVisibleHistory().length === 0;
+    exportBtn.disabled = busy;
+    importBtn.disabled = busy;
+    Object.values(tools).forEach((t) => t.updateUI());
   }
 
   function setActiveTool(tool) {
@@ -46,48 +65,75 @@
     toolPanels.forEach((panel) => {
       panel.classList.toggle("is-active", panel.id === `panel-${tool}`);
     });
-    if (tool === "raffle") {
-      raffleTool.onActivate();
+    if (tools[tool] && typeof tools[tool].onActivate === "function") {
+      tools[tool].onActivate();
     }
+    renderHistory();
+    refreshFairness();
   }
 
-  function addHistory(tag, value, undoData) {
+  function addHistory(toolKey, badgeLabel, value, auditInfo) {
+    drawSeq++;
     const now = new Date();
     const time = now.toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit"
     });
-    sessionHistory.unshift({ tag, value, time, undoData: undoData || null });
+    sessionHistory.unshift({
+      seq: drawSeq,
+      toolKey,
+      badgeLabel,
+      value,
+      time,
+      auditInfo: auditInfo || ""
+    });
     renderHistory();
+    refreshFairness();
+  }
+
+  function pushRemovalUndo(action) {
+    removalUndoStack.push(action);
+    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+  }
+
+  function getVisibleHistory() {
+    if (historyScope === "all") return sessionHistory;
+    return sessionHistory.filter((item) => item.toolKey === activeTool);
   }
 
   function renderHistory() {
-    historyCount.textContent = String(sessionHistory.length);
-    undoBtn.disabled = sessionHistory.length === 0 || busy;
-    clearHistoryBtn.disabled = sessionHistory.length === 0 || busy;
+    const visible = getVisibleHistory();
+    historyCount.textContent = String(visible.length);
+    clearHistoryBtn.disabled = busy || visible.length === 0;
+    clearHistoryBtn.textContent = historyScope === "current" ? "Clear Tab" : "Clear All";
 
     historyList.innerHTML = "";
-    if (sessionHistory.length === 0) {
+    if (visible.length === 0) {
       const empty = document.createElement("li");
       empty.className = "history-empty";
-      empty.textContent = "No outputs recorded yet.";
+      empty.textContent =
+        historyScope === "current"
+          ? "No outputs in this tab yet."
+          : "No session outputs recorded yet.";
       historyList.appendChild(empty);
       return;
     }
 
-    sessionHistory.forEach((entry) => {
+    visible.forEach((entry) => {
       const li = document.createElement("li");
       li.className = "history-item";
 
       const meta = document.createElement("div");
       meta.className = "history-meta";
-      const tagSpan = document.createElement("span");
-      tagSpan.className = "history-tag";
-      tagSpan.textContent = entry.tag;
+
+      const leftSpan = document.createElement("span");
+      leftSpan.innerHTML = `#${entry.seq} · <span class="history-badge">[${entry.badgeLabel}]</span>`;
+
       const timeSpan = document.createElement("span");
       timeSpan.textContent = entry.time;
-      meta.appendChild(tagSpan);
+
+      meta.appendChild(leftSpan);
       meta.appendChild(timeSpan);
 
       const val = document.createElement("div");
@@ -96,7 +142,33 @@
 
       li.appendChild(meta);
       li.appendChild(val);
+
+      if (entry.auditInfo) {
+        const audit = document.createElement("div");
+        audit.className = "history-audit";
+        audit.textContent = entry.auditInfo;
+        li.appendChild(audit);
+      }
+
       historyList.appendChild(li);
+    });
+  }
+
+  function refreshFairness() {
+    const tool = tools[activeTool];
+    if (!tool || typeof tool.getFairnessStats !== "function") return;
+    const rows = tool.getFairnessStats();
+    fairnessBody.innerHTML = "";
+    rows.forEach((r) => {
+      const div = document.createElement("div");
+      div.className = "stat-row";
+      const label = document.createElement("span");
+      label.textContent = r.label;
+      const strong = document.createElement("strong");
+      strong.textContent = r.value;
+      div.appendChild(label);
+      div.appendChild(strong);
+      fairnessBody.appendChild(div);
     });
   }
 
@@ -104,29 +176,120 @@
     btn.addEventListener("click", () => setActiveTool(btn.dataset.tool));
   });
 
-  undoBtn.addEventListener("click", () => {
-    if (busy || sessionHistory.length === 0) return;
-    const last = sessionHistory.shift();
-    if (last && last.undoData && last.undoData.type === "bingo") {
-      bingoTool.undoNumber(last.undoData.num);
+  historyScopeTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (busy || historyScope === btn.dataset.historyScope) return;
+      historyScope = btn.dataset.historyScope;
+      historyScopeTabs.forEach((b) => {
+        const match = b.dataset.historyScope === historyScope;
+        b.classList.toggle("is-active", match);
+        b.setAttribute("aria-selected", String(match));
+      });
+      renderHistory();
+    });
+  });
+
+  undoRemovalBtn.addEventListener("click", () => {
+    if (busy || removalUndoStack.length === 0) return;
+    const action = removalUndoStack.pop();
+    if (action.type === "raffle") {
+      tools.raffle.undoRemoval(action.items);
+    } else if (action.type === "bingo") {
+      tools.bingo.undoNumber(action.num);
     }
-    renderHistory();
+    undoRemovalBtn.disabled = busy || removalUndoStack.length === 0;
+    refreshFairness();
   });
 
   clearHistoryBtn.addEventListener("click", () => {
     if (busy) return;
-    sessionHistory.length = 0;
+    if (historyScope === "all") {
+      sessionHistory.length = 0;
+      if (tools.coin.resetStats) tools.coin.resetStats();
+      if (tools.dice.resetStats) tools.dice.resetStats();
+    } else {
+      for (let i = sessionHistory.length - 1; i >= 0; i--) {
+        if (sessionHistory[i].toolKey === activeTool) {
+          sessionHistory.splice(i, 1);
+        }
+      }
+      if (activeTool === "coin" && tools.coin.resetStats) tools.coin.resetStats();
+      if (activeTool === "dice" && tools.dice.resetStats) tools.dice.resetStats();
+    }
     renderHistory();
+    refreshFairness();
   });
 
-  resetPoolBtn.addEventListener("click", () => {
+  soundToggleBtn.addEventListener("click", () => {
+    const next = !Sound.isEnabled();
+    Sound.setEnabled(next);
+    soundToggleBtn.classList.toggle("is-on", next);
+    soundToggleBtn.textContent = next ? "Sound: On" : "Sound: Off";
+    soundToggleBtn.setAttribute("aria-pressed", String(next));
+    if (next) Sound.tick();
+  });
+
+  fairnessToggleBtn.addEventListener("click", () => {
+    const isOpen = fairnessBody.classList.toggle("is-open");
+    fairnessToggleBtn.setAttribute("aria-expanded", String(isOpen));
+    fairnessChevron.textContent = isOpen ? "▲" : "▼";
+    if (isOpen) refreshFairness();
+  });
+
+  exportBtn.addEventListener("click", () => {
     if (busy) return;
-    if (activeTool === "bingo") {
-      bingoTool.resetPool();
-    } else {
-      raffleTool.restorePool();
-    }
+    const payload = {
+      app: "CoinFlip",
+      exportedAt: new Date().toISOString(),
+      raffle: tools.raffle.exportState(),
+      bingo: tools.bingo.exportState(),
+      teams: tools.teams.exportState(),
+      history: getVisibleHistory()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `coinflip-session-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  importBtn.addEventListener("click", () => {
+    if (!busy) importFileInput.click();
+  });
+
+  importFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || "");
+        if (file.name.toLowerCase().endsWith(".json")) {
+          const data = JSON.parse(text);
+          if (data.raffle) tools.raffle.importState(data.raffle);
+          if (data.bingo) tools.bingo.importState(data.bingo);
+          if (data.teams) tools.teams.importState(data.teams);
+          if (Array.isArray(data.history)) {
+            sessionHistory.length = 0;
+            data.history.forEach((h) => sessionHistory.push(h));
+            drawSeq = sessionHistory.reduce((m, h) => Math.max(m, h.seq || 0), 0);
+            renderHistory();
+          }
+        } else {
+          // CSV or plain text list -> load into Raffle
+          tools.raffle.importState({ rawInput: text });
+          setActiveTool("raffle");
+        }
+        refreshFairness();
+      } catch (_) {}
+      importFileInput.value = "";
+    };
+    reader.readAsText(file);
   });
 
   renderHistory();
+  refreshFairness();
+  window.initOnboardingTour(helpBtn);
 })();

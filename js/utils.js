@@ -17,8 +17,32 @@ window.CoinFlipUtils = (function () {
     return Math.random();
   }
 
+  // Rejection sampling with crypto.getRandomValues to guarantee unbiased uniform integers
   function randInt(min, max) {
-    return Math.floor(secureRandom() * (max - min + 1)) + min;
+    const range = max - min + 1;
+    if (range <= 1) return min;
+    if (window.crypto && window.crypto.getRandomValues) {
+      const maxValid = Math.floor(0x100000000 / range) * range;
+      const arr = new Uint32Array(1);
+      let val;
+      do {
+        window.crypto.getRandomValues(arr);
+        val = arr[0];
+      } while (val >= maxValid);
+      return min + (val % range);
+    }
+    return Math.floor(Math.random() * range) + min;
+  }
+
+  function shuffleArray(items) {
+    const copy = items.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = randInt(0, i);
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
   }
 
   function easeOutQuart(t) {
@@ -64,13 +88,20 @@ window.CoinFlipUtils = (function () {
     return lum > 0.62 ? "#0b0b0d" : "#f4f4f6";
   }
 
+  function formatPct(numerator, denominator) {
+    if (!denominator || denominator <= 0) return "0.00%";
+    return ((numerator / denominator) * 100).toFixed(2) + "%";
+  }
+
   return {
     secureRandom,
     randInt,
+    shuffleArray,
     easeOutQuart,
     wrapIndex,
     parseInput,
     getSliceColors,
-    getContrastTextColor
+    getContrastTextColor,
+    formatPct
   };
 })();

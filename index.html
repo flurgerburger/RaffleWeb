@@ -6,18 +6,28 @@
   <title>CoinFlip</title>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/utils.js"></script>
+  <script defer src="js/sound.js"></script>
+  <script defer src="js/tour.js"></script>
   <script defer src="js/raffle.js"></script>
   <script defer src="js/coin.js"></script>
   <script defer src="js/dice.js"></script>
   <script defer src="js/bingo.js"></script>
+  <script defer src="js/teams.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand">
-        <h1 class="brand-title">Coin<span>Flip</span></h1>
-        <p class="brand-subtitle">Randomizer &amp; Probability Toolkit</p>
+      <div class="brand-row">
+        <div class="brand">
+          <h1 class="brand-title">Coin<span>Flip</span></h1>
+          <p class="brand-subtitle">Randomizer &amp; Probability Toolkit</p>
+        </div>
+
+        <div class="header-utils">
+          <button type="button" id="sound-toggle-btn" class="btn-secondary btn-sm" aria-pressed="false">Sound: Off</button>
+          <button type="button" id="help-btn" class="btn-secondary btn-sm" aria-label="Open quick tour" title="Help / Quick Tour">?</button>
+        </div>
       </div>
 
       <nav class="nav-tabs" role="tablist" aria-label="Tools">
@@ -25,6 +35,7 @@
         <button type="button" class="nav-tab" data-tool="coin" role="tab" aria-selected="false">Coin Toss</button>
         <button type="button" class="nav-tab" data-tool="dice" role="tab" aria-selected="false">Dice Roller</button>
         <button type="button" class="nav-tab" data-tool="bingo" role="tab" aria-selected="false">Number Caller</button>
+        <button type="button" class="nav-tab" data-tool="teams" role="tab" aria-selected="false">Team Splitter</button>
       </nav>
     </header>
 
@@ -56,10 +67,23 @@
             </div>
 
             <div class="card stage-card">
-              <div class="sub-tabs" role="tablist" aria-label="Raffle animation mode">
-                <button type="button" class="sub-tab is-active" data-raffle-mode="wheel" role="tab" aria-selected="true">Wheel</button>
-                <button type="button" class="sub-tab" data-raffle-mode="slot" role="tab" aria-selected="false">Slot</button>
-                <button type="button" class="sub-tab" data-raffle-mode="card" role="tab" aria-selected="false">Card Draw</button>
+              <div class="stage-top-row">
+                <div class="sub-tabs" role="tablist" aria-label="Raffle animation mode">
+                  <button type="button" class="sub-tab is-active" data-raffle-mode="wheel" role="tab" aria-selected="true">Wheel</button>
+                  <button type="button" class="sub-tab" data-raffle-mode="slot" role="tab" aria-selected="false">Slot</button>
+                  <button type="button" class="sub-tab" data-raffle-mode="card" role="tab" aria-selected="false">Card Draw</button>
+                </div>
+
+                <div class="multi-draw-controls">
+                  <label class="inline-field">
+                    <span>Draw K</span>
+                    <input type="number" id="raffle-draw-count" class="num-input" min="1" max="50" value="1" />
+                  </label>
+                  <label class="toggle-label">
+                    <input type="checkbox" id="raffle-auto-elim" />
+                    <span>Auto-Eliminate</span>
+                  </label>
+                </div>
               </div>
 
               <div id="wheel-wrapper" class="wheel-wrapper">
@@ -154,6 +178,24 @@
                 <span class="label">Qty</span>
                 <input type="number" id="dice-qty" class="num-input" min="1" max="20" value="1" />
               </label>
+
+              <label class="inline-field">
+                <span class="label">Mod</span>
+                <input type="number" id="dice-mod" class="num-input" value="0" />
+              </label>
+            </div>
+
+            <div class="dice-controls">
+              <div class="pill-group" role="group" aria-label="Advantage or Disadvantage">
+                <button type="button" class="pill-btn is-active" data-adv="normal">Normal</button>
+                <button type="button" class="pill-btn" data-adv="adv">Advantage</button>
+                <button type="button" class="pill-btn" data-adv="dis">Disadvantage</button>
+              </div>
+
+              <label class="inline-field">
+                <span class="label">Notation</span>
+                <input type="text" id="dice-expr" class="expr-input" placeholder="e.g. 2d6+3" spellcheck="false" />
+              </label>
             </div>
 
             <div id="dice-tray" class="dice-tray"></div>
@@ -209,23 +251,89 @@
             <div id="bingo-board" class="bingo-board" aria-label="Number board"></div>
           </div>
         </section>
+
+        <!-- 5. TEAM SPLITTER -->
+        <section id="panel-teams" class="tool-panel" aria-label="Team Splitter">
+          <div class="teams-grid">
+            <div class="card raffle-inputs">
+              <div class="field">
+                <label class="label" for="teams-input">Names</label>
+                <textarea
+                  id="teams-input"
+                  class="textarea"
+                  placeholder="Paste comma- or newline-separated names"
+                  spellcheck="false"
+                  autocomplete="off"
+                ></textarea>
+              </div>
+
+              <div class="pill-group" role="group" aria-label="Split mode">
+                <button type="button" class="pill-btn is-active" data-team-mode="count">N Teams</button>
+                <button type="button" class="pill-btn" data-team-mode="size">Group Size M</button>
+              </div>
+
+              <label class="inline-field">
+                <span id="teams-value-label" class="label">Teams</span>
+                <input type="number" id="teams-value" class="num-input" min="1" max="50" value="2" />
+              </label>
+
+              <button type="button" id="teams-generate-btn" class="btn-primary" disabled>Split Teams</button>
+            </div>
+
+            <div class="card">
+              <div id="teams-output" class="teams-output"></div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <!-- RIGHT SIDEBAR: SESSION HISTORY -->
-      <aside class="card history-card" aria-label="Session history">
-        <div class="history-header">
-          <h2 class="history-title">Session History</h2>
-          <span id="history-count" class="badge">0</span>
+      <!-- RIGHT SIDEBAR: DUAL-SCOPE HISTORY & FAIRNESS -->
+      <aside class="sidebar-col" aria-label="Session history and fairness">
+        <div class="card history-card">
+          <div class="history-header">
+            <h2 class="history-title">History</h2>
+            <span id="history-count" class="badge">0</span>
+          </div>
+
+          <div class="history-scope-tabs" role="tablist" aria-label="History scope">
+            <button type="button" class="history-scope-tab is-active" data-history-scope="current" role="tab" aria-selected="true">Current Tab</button>
+            <button type="button" class="history-scope-tab" data-history-scope="all" role="tab" aria-selected="false">All Session</button>
+          </div>
+
+          <div class="history-controls">
+            <button type="button" id="undo-removal-btn" class="btn-secondary btn-sm" disabled>Undo Last Removal</button>
+            <button type="button" id="clear-history-btn" class="btn-secondary btn-sm" disabled>Clear Tab</button>
+            <button type="button" id="export-btn" class="btn-secondary btn-sm">Export</button>
+            <button type="button" id="import-btn" class="btn-secondary btn-sm">Import</button>
+            <input type="file" id="import-file-input" accept=".json,.csv,.txt" hidden />
+          </div>
+
+          <ul id="history-list" class="history-list"></ul>
         </div>
 
-        <div class="history-controls">
-          <button type="button" id="undo-btn" class="btn-secondary btn-sm" disabled>Undo Last</button>
-          <button type="button" id="clear-history-btn" class="btn-secondary btn-sm" disabled>Clear</button>
-          <button type="button" id="reset-pool-btn" class="btn-secondary btn-sm">Reset Pool</button>
+        <div class="card fairness-card">
+          <button type="button" id="fairness-toggle-btn" class="fairness-toggle" aria-expanded="false">
+            <span>Fairness &amp; Stats</span>
+            <span id="fairness-chevron">▼</span>
+          </button>
+          <div id="fairness-body" class="fairness-body"></div>
         </div>
-
-        <ul id="history-list" class="history-list"></ul>
       </aside>
+    </div>
+  </div>
+
+  <!-- ONBOARDING TOUR MODAL -->
+  <div id="tour-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-modal">
+      <span id="tour-step-badge" class="tour-step-badge">Step 1 of 4</span>
+      <h2 id="tour-title" class="tour-title"></h2>
+      <p id="tour-desc" class="tour-desc"></p>
+      <div class="tour-actions">
+        <button type="button" id="tour-skip-btn" class="btn-secondary btn-sm">Skip</button>
+        <div class="tour-actions-right">
+          <button type="button" id="tour-next-btn" class="btn-primary btn-sm">Next</button>
+        </div>
+      </div>
     </div>
   </div>
 </body>

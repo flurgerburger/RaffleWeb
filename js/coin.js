@@ -1,5 +1,6 @@
 window.createCoinTool = function createCoinTool(ctxApp) {
-  const { secureRandom } = window.CoinFlipUtils;
+  const { randInt, formatPct } = window.CoinFlipUtils;
+  const Sound = window.CoinFlipSound;
 
   const coinQtyBtns = document.querySelectorAll("[data-coin-qty]");
   const coinsTray = document.getElementById("coins-tray");
@@ -7,6 +8,8 @@ window.createCoinTool = function createCoinTool(ctxApp) {
   const coinSummary = document.getElementById("coin-summary");
 
   let coinQty = 1;
+  let totalHeads = 0;
+  let totalTails = 0;
 
   function renderCoins(results, flipping) {
     coinsTray.innerHTML = "";
@@ -38,9 +41,11 @@ window.createCoinTool = function createCoinTool(ctxApp) {
   coinFlipBtn.addEventListener("click", () => {
     if (ctxApp.isBusy()) return;
     ctxApp.setBusy(true);
+    Sound.flip();
+
     const results = [];
     for (let i = 0; i < coinQty; i++) {
-      results.push(secureRandom() < 0.5 ? "H" : "T");
+      results.push(randInt(0, 1) === 0 ? "H" : "T");
     }
 
     renderCoins(results, true);
@@ -48,9 +53,18 @@ window.createCoinTool = function createCoinTool(ctxApp) {
       renderCoins(results, false);
       const heads = results.filter((r) => r === "H").length;
       const tails = results.length - heads;
+      totalHeads += heads;
+      totalTails += tails;
+
       const label = results.map((r) => (r === "H" ? "Heads" : "Tails")).join(", ");
       coinSummary.innerHTML = `<strong>${heads} Heads</strong> · <strong>${tails} Tails</strong>`;
-      ctxApp.addHistory("COIN", coinQty === 1 ? label : `${heads}H / ${tails}T (${results.join("")})`);
+      ctxApp.addHistory(
+        "coin",
+        "Coin",
+        coinQty === 1 ? label : `${heads}H / ${tails}T (${results.join("")})`,
+        `50.00% per coin · ${coinQty} flipped`
+      );
+      Sound.chime();
       ctxApp.setBusy(false);
     }, 420);
   });
@@ -62,6 +76,25 @@ window.createCoinTool = function createCoinTool(ctxApp) {
       const busy = ctxApp.isBusy();
       coinFlipBtn.disabled = busy;
       coinQtyBtns.forEach((b) => (b.disabled = busy));
+    },
+    getFairnessStats() {
+      const total = totalHeads + totalTails;
+      return [
+        { label: "RNG Source", value: "crypto.getRandomValues()" },
+        { label: "Theoretical Odds", value: "50.00% H / 50.00% T" },
+        {
+          label: "Observed Heads",
+          value: total > 0 ? `${totalHeads} / ${total} (${formatPct(totalHeads, total)})` : "0 / 0"
+        },
+        {
+          label: "Observed Tails",
+          value: total > 0 ? `${totalTails} / ${total} (${formatPct(totalTails, total)})` : "0 / 0"
+        }
+      ];
+    },
+    resetStats() {
+      totalHeads = 0;
+      totalTails = 0;
     }
   };
 };

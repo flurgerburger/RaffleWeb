@@ -1,5 +1,6 @@
 window.createBingoTool = function createBingoTool(ctxApp) {
-  const { secureRandom } = window.CoinFlipUtils;
+  const { randInt, formatPct } = window.CoinFlipUtils;
+  const Sound = window.CoinFlipSound;
 
   const bingoMinInput = document.getElementById("bingo-min");
   const bingoMaxInput = document.getElementById("bingo-max");
@@ -51,6 +52,7 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     bingoCurrentNum.textContent = "—";
     renderBoard();
     updateUI();
+    ctxApp.refreshFairness();
   }
 
   function undoNumber(num) {
@@ -62,6 +64,7 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     bingoCurrentNum.textContent = "—";
     renderBoard();
     updateUI();
+    ctxApp.refreshFairness();
   }
 
   bingoApplyBtn.addEventListener("click", () => {
@@ -74,21 +77,28 @@ window.createBingoTool = function createBingoTool(ctxApp) {
 
   bingoDrawBtn.addEventListener("click", () => {
     if (ctxApp.isBusy() || bingoPool.length === 0) return;
-    const idx = Math.floor(secureRandom() * bingoPool.length);
+    const beforeCount = bingoPool.length;
+    const idx = randInt(0, beforeCount - 1);
     const drawn = bingoPool[idx];
 
     bingoCurrentNum.textContent = String(drawn);
     bingoCalled.add(drawn);
 
-    let undoData = null;
     if (bingoAutoElim.checked) {
       bingoPool.splice(idx, 1);
-      undoData = { type: "bingo", num: drawn };
+      ctxApp.pushRemovalUndo({ type: "bingo", num: drawn });
     }
 
     renderBoard();
     updateUI();
-    ctxApp.addHistory("NUMBER", `#${drawn}`, undoData);
+    ctxApp.refreshFairness();
+    ctxApp.addHistory(
+      "bingo",
+      "Bingo",
+      `#${drawn}`,
+      `${bingoPool.length} left · ${formatPct(1, beforeCount)} draw odds`
+    );
+    Sound.chime();
   });
 
   resetPool();
@@ -96,6 +106,38 @@ window.createBingoTool = function createBingoTool(ctxApp) {
   return {
     updateUI,
     resetPool,
-    undoNumber
+    undoNumber,
+    getFairnessStats() {
+      const total = bingoMax - bingoMin + 1;
+      const rem = bingoPool.length;
+      return [
+        { label: "RNG Source", value: "crypto.getRandomValues()" },
+        { label: "Pool Remaining", value: `${rem} / ${total}` },
+        { label: "Next Draw Odds", value: rem > 0 ? `1 of ${rem} (${formatPct(1, rem)})` : "Pool Empty" }
+      ];
+    },
+    exportState() {
+      return {
+        min: bingoMin,
+        max: bingoMax,
+        pool: bingoPool.slice(),
+        called: Array.from(bingoCalled)
+      };
+    },
+    importState(data) {
+      if (!data) return;
+      if (typeof data.min === "number") bingoMinInput.value = String(data.min);
+      if (typeof data.max === "number") bingoMaxInput.value = String(data.max);
+      resetPool();
+      if (Array.isArray(data.pool)) {
+        bingoPool = data.pool.filter((n) => typeof n === "number");
+      }
+      if (Array.isArray(data.called)) {
+        bingoCalled.clear();
+        data.called.forEach((n) => bingoCalled.add(n));
+      }
+      renderBoard();
+      updateUI();
+    }
   };
 };

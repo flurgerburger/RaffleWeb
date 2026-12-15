@@ -2,17 +2,23 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   const SLOT_ITEM_HEIGHT = 64;
   const {
     secureRandom,
+    randInt,
+    shuffleArray,
     easeOutQuart,
     wrapIndex,
     parseInput,
     getSliceColors,
-    getContrastTextColor
+    getContrastTextColor,
+    formatPct
   } = window.CoinFlipUtils;
+  const Sound = window.CoinFlipSound;
 
   const entriesInput = document.getElementById("entries-input");
   const poolCount = document.getElementById("pool-count");
   const poolList = document.getElementById("pool-list");
   const raffleSubTabs = document.querySelectorAll("[data-raffle-mode]");
+  const drawCountInput = document.getElementById("raffle-draw-count");
+  const autoElimCheckbox = document.getElementById("raffle-auto-elim");
   const wheelWrapper = document.getElementById("wheel-wrapper");
   const wheelCanvas = document.getElementById("wheel-canvas");
   const wheelCtx = wheelCanvas.getContext("2d");
@@ -27,13 +33,17 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   const winnerBannerValue = document.getElementById("winner-banner-value");
   const removeWinnerKeepBtn = document.getElementById("remove-winner-keep-btn");
 
-  let entries = [];
+  let entries = []; // { name: string, paused: boolean }
   let inputDirty = false;
   let mode = "wheel";
   let wheelRotation = 0;
   let slotIndex = 0;
-  let lastWinnerIndex = -1;
-  let lastWinnerRemoved = false;
+  let lastWinners = []; // array of { index, name }
+  let lastWinnersRemoved = false;
+
+  function getActiveEntries() {
+    return entries.filter((e) => !e.paused);
+  }
 
   function resizeWheel() {
     const size = wheelWrapper.clientWidth;
@@ -51,10 +61,11 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const cx = size / 2;
     const cy = size / 2;
     const radius = Math.max(10, size / 2 - 8);
+    const active = getActiveEntries();
 
     wheelCtx.clearRect(0, 0, size, size);
 
-    if (entries.length === 0) {
+    if (active.length === 0) {
       wheelCtx.beginPath();
       wheelCtx.arc(cx, cy, radius, 0, Math.PI * 2);
       wheelCtx.fillStyle = "#0f0f12";
@@ -70,7 +81,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
       return;
     }
 
-    const count = entries.length;
+    const count = active.length;
     const sliceAngle = (Math.PI * 2) / count;
     const colors = getSliceColors(count);
 
@@ -106,7 +117,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
         wheelCtx.textBaseline = "middle";
 
         const maxTextWidth = radius * 0.68;
-        let label = entries[i];
+        let label = active[i].name;
         if (wheelCtx.measureText(label).width > maxTextWidth) {
           while (label.length > 1 && wheelCtx.measureText(label + "...").width > maxTextWidth) {
             label = label.slice(0, -1);
@@ -134,17 +145,18 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function renderSlot(scrollPos) {
+    const active = getActiveEntries();
     const pos = typeof scrollPos === "number" ? scrollPos : slotIndex;
-    if (entries.length === 0) {
+    if (active.length === 0) {
       slotStrip.style.transform = "translateY(0px)";
       slotStrip.innerHTML =
         '<div class="slot-item is-empty"></div>' +
-        '<div class="slot-item is-empty">No entries loaded</div>' +
+        '<div class="slot-item is-empty">No active entries</div>' +
         '<div class="slot-item is-empty"></div>';
       return;
     }
 
-    const count = entries.length;
+    const count = active.length;
     const baseIndex = Math.floor(pos);
     const frac = pos - baseIndex;
 
@@ -152,7 +164,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     for (let offset = -2; offset <= 2; offset++) {
       const div = document.createElement("div");
       div.className = "slot-item";
-      div.textContent = entries[wrapIndex(baseIndex + offset, count)];
+      div.textContent = active[wrapIndex(baseIndex + offset, count)].name;
       slotStrip.appendChild(div);
     }
 
@@ -161,64 +173,99 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function renderPool() {
-    poolCount.textContent = String(entries.length);
+    const activeCount = getActiveEntries().length;
+    poolCount.textContent =
+      activeCount === entries.length
+        ? String(entries.length)
+        : `${activeCount}/${entries.length}`;
     poolList.innerHTML = "";
 
     if (entries.length === 0) {
       const empty = document.createElement("li");
       empty.className = "pool-empty";
-      empty.textContent = "No active entries.";
+      empty.textContent =
+        "Tip: Paste comma-separated names or type a single number like 50 to auto-generate 1–50.";
       poolList.appendChild(empty);
       return;
     }
 
     const busy = ctxApp.isBusy();
-    entries.forEach((name, idx) => {
+    entries.forEach((item, idx) => {
       const li = document.createElement("li");
-      li.className = "pool-item";
+      li.className = "pool-item" + (item.paused ? " is-paused" : "");
 
       const span = document.createElement("span");
       span.className = "pool-item-name";
-      span.textContent = name;
-      span.title = name;
+      span.textContent = item.name;
+      span.title = item.paused ? `${item.name} (Paused)` : item.name;
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "pool-remove";
-      btn.textContent = "×";
-      btn.setAttribute("aria-label", `Remove ${name}`);
-      btn.disabled = busy;
-      btn.addEventListener("click", () => {
+      const actions = document.createElement("div");
+      actions.className = "pool-item-actions";
+
+      const pauseBtn = document.createElement("button");
+      pauseBtn.type = "button";
+      pauseBtn.className = "pool-action-btn";
+      pauseBtn.textContent = item.paused ? "▶" : "⏸";
+      pauseBtn.title = item.paused ? "Resume entry" : "Pause / Bench entry";
+      pauseBtn.setAttribute("aria-label", item.paused ? `Resume ${item.name}` : `Pause ${item.name}`);
+      pauseBtn.disabled = busy;
+      pauseBtn.addEventListener("click", () => {
         if (ctxApp.isBusy()) return;
-        entries.splice(idx, 1);
+        item.paused = !item.paused;
         wheelRotation = 0;
         slotIndex = 0;
         drawWheel();
         renderSlot();
         renderPool();
         updateUI();
+        ctxApp.refreshFairness();
       });
 
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "pool-action-btn";
+      removeBtn.textContent = "×";
+      removeBtn.title = "Remove";
+      removeBtn.setAttribute("aria-label", `Remove ${item.name}`);
+      removeBtn.disabled = busy;
+      removeBtn.addEventListener("click", () => {
+        if (ctxApp.isBusy()) return;
+        const [removed] = entries.splice(idx, 1);
+        ctxApp.pushRemovalUndo({ type: "raffle", items: [{ index: idx, entry: removed }] });
+        wheelRotation = 0;
+        slotIndex = 0;
+        drawWheel();
+        renderSlot();
+        renderPool();
+        updateUI();
+        ctxApp.refreshFairness();
+      });
+
+      actions.appendChild(pauseBtn);
+      actions.appendChild(removeBtn);
       li.appendChild(span);
-      li.appendChild(btn);
+      li.appendChild(actions);
       poolList.appendChild(li);
     });
   }
 
   function updateUI() {
     const busy = ctxApp.isBusy();
+    const activeCount = getActiveEntries().length;
     const hasPending = parseInput(entriesInput.value).length > 0;
-    const canSpin = entries.length > 0 || (inputDirty && hasPending);
+    const canSpin = activeCount > 0 || (inputDirty && hasPending);
     const hasAnything = entries.length > 0 || entriesInput.value.trim().length > 0;
 
     raffleSpinBtn.disabled = !canSpin || busy;
     raffleSpinBtn.textContent = mode === "card" ? "Draw" : "Spin";
     raffleResetBtn.disabled = !hasAnything || busy;
     entriesInput.disabled = busy;
+    drawCountInput.disabled = busy;
+    autoElimCheckbox.disabled = busy;
     raffleSubTabs.forEach((t) => (t.disabled = busy));
-    removeWinnerKeepBtn.disabled = busy || lastWinnerRemoved || lastWinnerIndex < 0;
+    removeWinnerKeepBtn.disabled = busy || lastWinnersRemoved || lastWinners.length === 0;
 
-    poolList.querySelectorAll(".pool-remove").forEach((btn) => {
+    poolList.querySelectorAll(".pool-action-btn").forEach((btn) => {
       btn.disabled = busy;
     });
   }
@@ -241,7 +288,8 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function syncFromInput() {
-    entries = parseInput(entriesInput.value);
+    const parsed = parseInput(entriesInput.value);
+    entries = parsed.map((name) => ({ name, paused: false }));
     inputDirty = false;
     wheelRotation = 0;
     slotIndex = 0;
@@ -249,13 +297,14 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     renderSlot();
     renderPool();
     updateUI();
+    ctxApp.refreshFairness();
   }
 
   function restorePool() {
     syncFromInput();
     winnerBanner.classList.remove("is-visible");
-    lastWinnerIndex = -1;
-    lastWinnerRemoved = false;
+    lastWinners = [];
+    lastWinnersRemoved = false;
     drawCardValue.textContent = "Ready";
     updateUI();
   }
@@ -267,94 +316,155 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     entriesInput.value = "";
     wheelRotation = 0;
     slotIndex = 0;
-    lastWinnerIndex = -1;
-    lastWinnerRemoved = false;
+    lastWinners = [];
+    lastWinnersRemoved = false;
     winnerBanner.classList.remove("is-visible");
     drawCardValue.textContent = "Ready";
     drawWheel();
     renderSlot();
     renderPool();
     updateUI();
+    ctxApp.refreshFairness();
     entriesInput.focus();
   }
 
-  function showWinner(winnerIndex) {
-    const winner = entries[winnerIndex];
-    lastWinnerIndex = winnerIndex;
-    lastWinnerRemoved = false;
-    winnerBannerValue.textContent = winner;
+  function eliminateWinners(winnerRefs) {
+    // winnerRefs: array of entry object references
+    const removedRecords = [];
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (winnerRefs.includes(entries[i])) {
+        const [removed] = entries.splice(i, 1);
+        removedRecords.unshift({ index: i, entry: removed });
+      }
+    }
+    if (removedRecords.length > 0) {
+      ctxApp.pushRemovalUndo({ type: "raffle", items: removedRecords });
+    }
+    wheelRotation = 0;
+    slotIndex = 0;
+    drawWheel();
+    renderSlot();
+    renderPool();
+    ctxApp.refreshFairness();
+  }
+
+  function finishDraw(pickedEntries, poolSizeBefore) {
+    const names = pickedEntries.map((e) => e.name);
+    const display = names.join(", ");
+    const odds = formatPct(1, poolSizeBefore);
+
+    lastWinners = pickedEntries.slice();
+    lastWinnersRemoved = false;
+
+    winnerBannerValue.textContent = display;
     winnerBanner.classList.add("is-visible");
-    removeWinnerKeepBtn.textContent = "Remove Winner & Keep Open";
-    ctxApp.addHistory("RAFFLE", winner);
+
+    if (autoElimCheckbox.checked) {
+      eliminateWinners(pickedEntries);
+      lastWinnersRemoved = true;
+      removeWinnerKeepBtn.textContent = "Auto-Removed from Pool";
+    } else {
+      removeWinnerKeepBtn.textContent =
+        pickedEntries.length > 1 ? "Remove Winners & Keep Open" : "Remove Winner & Keep Open";
+    }
+
+    const remaining = getActiveEntries().length;
+    ctxApp.addHistory(
+      "raffle",
+      "Raffle",
+      display,
+      `${remaining} active · ${odds} each`
+    );
+    Sound.chime();
     ctxApp.setBusy(false);
   }
 
-  function spinWheelTo(winnerIndex) {
-    const count = entries.length;
+  function spinWheelTo(activeIndex, onDone) {
+    const active = getActiveEntries();
+    const count = active.length;
     const sliceAngle = (Math.PI * 2) / count;
     const offset = (0.15 + secureRandom() * 0.7) * sliceAngle;
-    const desiredMod = -Math.PI / 2 - (winnerIndex * sliceAngle + offset);
+    const desiredMod = -Math.PI / 2 - (activeIndex * sliceAngle + offset);
     const twoPi = Math.PI * 2;
     const currentMod = ((wheelRotation % twoPi) + twoPi) % twoPi;
     const targetMod = ((desiredMod % twoPi) + twoPi) % twoPi;
     let deltaMod = targetMod - currentMod;
     if (deltaMod <= 0) deltaMod += twoPi;
 
-    const extraSpins = (5 + Math.floor(secureRandom() * 3)) * twoPi;
+    const extraSpins = (5 + randInt(0, 2)) * twoPi;
     const startRot = wheelRotation;
     const totalDelta = extraSpins + deltaMod;
-    const duration = 3800 + Math.floor(secureRandom() * 600);
+    const duration = 3600 + randInt(0, 500);
     const startTime = performance.now();
+    let lastSliceTick = -1;
 
     function frame(now) {
       const progress = Math.min(1, (now - startTime) / duration);
       wheelRotation = startRot + totalDelta * easeOutQuart(progress);
       drawWheel();
+
+      const currentSlice = Math.floor(wheelRotation / sliceAngle);
+      if (currentSlice !== lastSliceTick) {
+        lastSliceTick = currentSlice;
+        Sound.tick();
+      }
+
       if (progress < 1) {
         requestAnimationFrame(frame);
       } else {
         wheelRotation = startRot + totalDelta;
         drawWheel();
-        showWinner(winnerIndex);
+        onDone();
       }
     }
     requestAnimationFrame(frame);
   }
 
-  function spinSlotTo(winnerIndex) {
-    const count = entries.length;
+  function spinSlotTo(activeIndex, onDone) {
+    const active = getActiveEntries();
+    const count = active.length;
     const currentMod = wrapIndex(slotIndex, count);
-    let deltaMod = winnerIndex - currentMod;
+    let deltaMod = activeIndex - currentMod;
     if (deltaMod <= 0) deltaMod += count;
 
-    const minItems = Math.max(26, count * 4);
+    const minItems = Math.max(24, count * 4);
     const extraCycles = Math.ceil(minItems / count) * count;
     const startIdx = slotIndex;
     const totalDelta = extraCycles + deltaMod;
-    const duration = 3400 + Math.floor(secureRandom() * 600);
+    const duration = 3200 + randInt(0, 500);
     const startTime = performance.now();
+    let lastRowTick = -1;
 
     function frame(now) {
       const progress = Math.min(1, (now - startTime) / duration);
-      renderSlot(startIdx + totalDelta * easeOutQuart(progress));
+      const pos = startIdx + totalDelta * easeOutQuart(progress);
+      renderSlot(pos);
+
+      const row = Math.floor(pos);
+      if (row !== lastRowTick) {
+        lastRowTick = row;
+        Sound.tick();
+      }
+
       if (progress < 1) {
         requestAnimationFrame(frame);
       } else {
         slotIndex = wrapIndex(startIdx + totalDelta, count);
         renderSlot(slotIndex);
-        showWinner(winnerIndex);
+        onDone();
       }
     }
     requestAnimationFrame(frame);
   }
 
-  function drawCardTo(winnerIndex) {
+  function drawCardTo(label, onDone) {
     drawCard.classList.add("is-flipping");
     drawCardValue.textContent = "Drawing...";
+    Sound.flip();
     setTimeout(() => {
       drawCard.classList.remove("is-flipping");
-      drawCardValue.textContent = entries[winnerIndex];
-      showWinner(winnerIndex);
+      drawCardValue.textContent = label;
+      onDone();
     }, 260);
   }
 
@@ -365,30 +475,45 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   raffleSpinBtn.addEventListener("click", () => {
     if (ctxApp.isBusy()) return;
     if (inputDirty) syncFromInput();
-    if (entries.length === 0) return;
+    const active = getActiveEntries();
+    if (active.length === 0) return;
+
+    const rawK = parseInt(drawCountInput.value, 10);
+    const k = Math.max(1, Math.min(active.length, Number.isNaN(rawK) ? 1 : rawK));
+    drawCountInput.value = String(k);
 
     ctxApp.setBusy(true);
-    const winnerIndex = Math.floor(secureRandom() * entries.length);
+    const poolSizeBefore = active.length;
 
-    if (mode === "wheel") {
-      spinWheelTo(winnerIndex);
-    } else if (mode === "slot") {
-      spinSlotTo(winnerIndex);
+    if (k === 1) {
+      const winnerIdx = randInt(0, active.length - 1);
+      const picked = [active[winnerIdx]];
+      if (mode === "wheel") {
+        spinWheelTo(winnerIdx, () => finishDraw(picked, poolSizeBefore));
+      } else if (mode === "slot") {
+        spinSlotTo(winnerIdx, () => finishDraw(picked, poolSizeBefore));
+      } else {
+        drawCardTo(picked[0].name, () => finishDraw(picked, poolSizeBefore));
+      }
     } else {
-      drawCardTo(winnerIndex);
+      const shuffled = shuffleArray(active);
+      const picked = shuffled.slice(0, k);
+      const firstIdx = active.indexOf(picked[0]);
+      if (mode === "wheel") {
+        spinWheelTo(firstIdx, () => finishDraw(picked, poolSizeBefore));
+      } else if (mode === "slot") {
+        spinSlotTo(firstIdx, () => finishDraw(picked, poolSizeBefore));
+      } else {
+        drawCardTo(picked.map((e) => e.name).join(", "), () => finishDraw(picked, poolSizeBefore));
+      }
     }
   });
 
   removeWinnerKeepBtn.addEventListener("click", () => {
-    if (ctxApp.isBusy() || lastWinnerRemoved || lastWinnerIndex < 0 || lastWinnerIndex >= entries.length) return;
-    entries.splice(lastWinnerIndex, 1);
-    lastWinnerRemoved = true;
-    lastWinnerIndex = -1;
-    wheelRotation = 0;
-    slotIndex = 0;
-    drawWheel();
-    renderSlot();
-    renderPool();
+    if (ctxApp.isBusy() || lastWinnersRemoved || lastWinners.length === 0) return;
+    eliminateWinners(lastWinners);
+    lastWinnersRemoved = true;
+    lastWinners = [];
     removeWinnerKeepBtn.textContent = "Removed from Pool";
     updateUI();
   });
@@ -432,6 +557,57 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     restorePool,
     onActivate() {
       if (mode === "wheel") resizeWheel();
+    },
+    undoRemoval(items) {
+      // Re-insert sorted by original index
+      items
+        .slice()
+        .sort((a, b) => a.index - b.index)
+        .forEach(({ index, entry }) => {
+          const pos = Math.min(index, entries.length);
+          entries.splice(pos, 0, entry);
+        });
+      wheelRotation = 0;
+      slotIndex = 0;
+      drawWheel();
+      renderSlot();
+      renderPool();
+      updateUI();
+    },
+    getFairnessStats() {
+      const active = getActiveEntries().length;
+      const total = entries.length;
+      return [
+        { label: "RNG Source", value: "crypto.getRandomValues()" },
+        { label: "Active / Total Pool", value: `${active} / ${total}` },
+        { label: "Odds per Active Entry", value: active > 0 ? `1 of ${active} (${formatPct(1, active)})` : "—" }
+      ];
+    },
+    exportState() {
+      return {
+        rawInput: entriesInput.value,
+        entries: entries.map((e) => ({ name: e.name, paused: e.paused }))
+      };
+    },
+    importState(data) {
+      if (!data) return;
+      if (typeof data.rawInput === "string") {
+        entriesInput.value = data.rawInput;
+      }
+      if (Array.isArray(data.entries)) {
+        entries = data.entries.map((e) =>
+          typeof e === "string" ? { name: e, paused: false } : { name: String(e.name), paused: Boolean(e.paused) }
+        );
+        inputDirty = false;
+      } else {
+        syncFromInput();
+      }
+      wheelRotation = 0;
+      slotIndex = 0;
+      drawWheel();
+      renderSlot();
+      renderPool();
+      updateUI();
     }
   };
 };
