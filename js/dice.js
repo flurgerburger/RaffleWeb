@@ -2,6 +2,15 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   const { randInt, shuffleArray, formatPct } = window.CoinFlipUtils;
   const Sound = window.CoinFlipSound;
 
+  const MACROS_STORAGE_KEY = "coinflip_dice_macros";
+  const DEFAULT_MACROS = [
+    { id: "m1", name: "Initiative", formula: "1d20+3", dropLowest: false, dropHighest: false, exploding: false },
+    { id: "m2", name: "Attack / Check", formula: "1d20", dropLowest: false, dropHighest: false, exploding: false },
+    { id: "m3", name: "Greatsword", formula: "2d6+4", dropLowest: false, dropHighest: false, exploding: false },
+    { id: "m4", name: "Ability Stats", formula: "4d6", dropLowest: true, dropHighest: false, exploding: false }
+  ];
+
+  const macrosBar = document.getElementById("dice-macros-bar");
   const diceTypeGroup = document.getElementById("dice-type-group");
   const diceOpenCustomBtn = document.getElementById("dice-open-custom-btn");
   const diceQtyInput = document.getElementById("dice-qty");
@@ -10,11 +19,14 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   const diceModInput = document.getElementById("dice-mod");
   const diceExprInput = document.getElementById("dice-expr");
   const advBtns = document.querySelectorAll("[data-adv]");
+  const dropLowestCheck = document.getElementById("dice-drop-lowest");
+  const dropHighestCheck = document.getElementById("dice-drop-highest");
+  const explodingCheck = document.getElementById("dice-exploding");
   const diceTray = document.getElementById("dice-tray");
   const diceRollBtn = document.getElementById("dice-roll-btn");
   const diceSummary = document.getElementById("dice-summary");
 
-  // Custom Die Builder modal elements
+  // Custom Die Builder modal
   const customBackdrop = document.getElementById("custom-die-backdrop");
   const customNameInput = document.getElementById("custom-die-name");
   const customFacesCountInput = document.getElementById("custom-die-faces-count");
@@ -24,8 +36,23 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   const customCancelBtn = document.getElementById("custom-die-cancel-btn");
   const customSaveBtn = document.getElementById("custom-die-save-btn");
 
+  // Macro Editor modal
+  const macroBackdrop = document.getElementById("macro-editor-backdrop");
+  const macroTitleEl = document.getElementById("macro-editor-title");
+  const macroNameInput = document.getElementById("macro-name-input");
+  const macroFormulaInput = document.getElementById("macro-formula-input");
+  const macroDropLowCheck = document.getElementById("macro-drop-low");
+  const macroDropHighCheck = document.getElementById("macro-drop-high");
+  const macroExplodingCheck = document.getElementById("macro-exploding");
+  const macroDeleteBtn = document.getElementById("macro-delete-btn");
+  const macroCancelBtn = document.getElementById("macro-cancel-btn");
+  const macroSaveBtn = document.getElementById("macro-save-btn");
+
+  let macros = loadMacros();
+  let editingMacroId = null;
+
   let selectedDie = 20;
-  let activeCustomDie = null; // { id, name, faces: string[] } | null
+  let activeCustomDie = null;
   const customDice = [];
   let customCounter = 0;
 
@@ -33,25 +60,165 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   let advMode = "normal"; // "normal" | "adv" | "dis"
   let totalRollsCount = 0;
   let totalDiceSum = 0;
-  let lastSidesUsed = 20;
+  const observedFaceCounts = new Map();
 
+  function loadMacros() {
+    try {
+      const raw = localStorage.getItem(MACROS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_) {}
+    return DEFAULT_MACROS.map((m) => ({ ...m }));
+  }
+
+  function saveMacros() {
+    try {
+      localStorage.setItem(MACROS_STORAGE_KEY, JSON.stringify(macros));
+    } catch (_) {}
+  }
+
+  function renderMacrosBar() {
+    macrosBar.innerHTML = "";
+    const busy = ctxApp.isBusy();
+
+    macros.forEach((macro) => {
+      const chip = document.createElement("div");
+      chip.className = "macro-chip";
+
+      const runBtn = document.createElement("button");
+      runBtn.type = "button";
+      runBtn.className = "macro-run-btn";
+      runBtn.disabled = busy;
+      const suffix = macro.dropLowest ? " (DL)" : macro.dropHighest ? " (DH)" : macro.exploding ? " (!)" : "";
+      runBtn.textContent = `${macro.name} (${macro.formula}${suffix})`;
+      runBtn.addEventListener("click", () => applyAndRollMacro(macro));
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "macro-edit-btn";
+      editBtn.textContent = "✎";
+      editBtn.title = "Edit macro";
+      editBtn.disabled = busy;
+      editBtn.addEventListener("click", () => openMacroEditor(macro));
+
+      chip.appendChild(runBtn);
+      chip.appendChild(editBtn);
+      macrosBar.appendChild(chip);
+    });
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "btn-secondary btn-sm";
+    addBtn.textContent = "+ Macro";
+    addBtn.disabled = busy;
+    addBtn.addEventListener("click", () => openMacroEditor(null));
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "btn-secondary btn-sm";
+    resetBtn.textContent = "Reset Macros";
+    resetBtn.disabled = busy;
+    resetBtn.addEventListener("click", () => {
+      macros = DEFAULT_MACROS.map((m) => ({ ...m }));
+      saveMacros();
+      renderMacrosBar();
+    });
+
+    macrosBar.appendChild(addBtn);
+    macrosBar.appendChild(resetBtn);
+  }
+
+  function applyAndRollMacro(macro) {
+    if (ctxApp.isBusy()) return;
+    const parsed = parseExpression(macro.formula);
+    if (!parsed) return;
+
+    advMode = "normal";
+    advBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.adv === "normal"));
+    savedNormalQty = parsed.qty;
+    diceQtyInput.value = String(parsed.qty);
+    diceModInput.value = String(parsed.mod);
+    diceExprInput.value = macro.formula;
+    dropLowestCheck.checked = Boolean(macro.dropLowest);
+    dropHighestCheck.checked = Boolean(macro.dropHighest);
+    explodingCheck.checked = Boolean(macro.exploding);
+    selectStandardDie(parsed.sides);
+    updateUI();
+    updateReadyText();
+    diceRollBtn.click();
+  }
+
+  function openMacroEditor(macro) {
+    if (ctxApp.isBusy()) return;
+    editingMacroId = macro ? macro.id : null;
+    macroTitleEl.textContent = macro ? "Edit Dice Macro" : "New Dice Macro";
+    macroNameInput.value = macro ? macro.name : "";
+    macroFormulaInput.value = macro ? macro.formula : `${getDiceQty()}${getActiveDieLabel()}${formatMod(getModifier())}`;
+    macroDropLowCheck.checked = macro ? Boolean(macro.dropLowest) : dropLowestCheck.checked;
+    macroDropHighCheck.checked = macro ? Boolean(macro.dropHighest) : dropHighestCheck.checked;
+    macroExplodingCheck.checked = macro ? Boolean(macro.exploding) : explodingCheck.checked;
+    macroDeleteBtn.classList.toggle("is-hidden", !macro);
+    macroBackdrop.classList.add("is-open");
+    macroNameInput.focus();
+  }
+
+  function closeMacroEditor() {
+    macroBackdrop.classList.remove("is-open");
+  }
+
+  macroCancelBtn.addEventListener("click", closeMacroEditor);
+  macroBackdrop.addEventListener("click", (e) => {
+    if (e.target === macroBackdrop) closeMacroEditor();
+  });
+
+  macroDeleteBtn.addEventListener("click", () => {
+    if (!editingMacroId) return;
+    macros = macros.filter((m) => m.id !== editingMacroId);
+    saveMacros();
+    renderMacrosBar();
+    closeMacroEditor();
+  });
+
+  macroSaveBtn.addEventListener("click", () => {
+    const name = macroNameInput.value.trim() || "Custom Macro";
+    const formula = macroFormulaInput.value.trim() || "1d20";
+    if (!parseExpression(formula)) {
+      macroFormulaInput.focus();
+      return;
+    }
+    const payload = {
+      id: editingMacroId || `m-${Date.now()}`,
+      name,
+      formula,
+      dropLowest: macroDropLowCheck.checked,
+      dropHighest: macroDropHighCheck.checked,
+      exploding: macroExplodingCheck.checked
+    };
+    if (editingMacroId) {
+      const idx = macros.findIndex((m) => m.id === editingMacroId);
+      if (idx >= 0) macros[idx] = payload;
+    } else {
+      macros.push(payload);
+    }
+    saveMacros();
+    renderMacrosBar();
+    closeMacroEditor();
+  });
+
+  /* ===== Core Die State & Helpers ===== */
   function getDieButtons() {
     return diceTypeGroup.querySelectorAll(".pill-btn");
   }
 
   function getActiveDieLabel() {
-    if (advMode !== "normal") return "d20";
     if (activeCustomDie) return activeCustomDie.name;
     return `d${selectedDie}`;
   }
 
   function getActiveFaces() {
-    if (advMode !== "normal") {
-      return Array.from({ length: 20 }, (_, i) => i + 1);
-    }
-    if (activeCustomDie) {
-      return activeCustomDie.faces;
-    }
+    if (activeCustomDie) return activeCustomDie.faces;
     return Array.from({ length: selectedDie }, (_, i) => i + 1);
   }
 
@@ -99,15 +266,19 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     });
   }
 
-  function renderDiceTray(values, dieLabel, rolling, chosenIdx, maxNumericFace) {
+  function renderDiceTray(dieItems, dieLabel, rolling) {
     diceTray.innerHTML = "";
-    values.forEach((v, i) => {
+    dieItems.forEach((item) => {
       let extraClass = "";
       if (rolling) {
         extraClass = " is-rolling";
-      } else if (typeof chosenIdx === "number") {
-        extraClass = i === chosenIdx ? " is-chosen" : " is-dropped";
-      } else if (typeof maxNumericFace === "number" && Number(v) === maxNumericFace) {
+      } else if (item.dropped) {
+        extraClass = " is-dropped";
+      } else if (item.chosen) {
+        extraClass = " is-chosen";
+      } else if (item.exploded) {
+        extraClass = " is-exploded";
+      } else if (item.crit) {
         extraClass = " is-crit";
       }
 
@@ -115,7 +286,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
       box.className = "die-box" + extraClass;
       const valSpan = document.createElement("span");
       valSpan.className = "die-val";
-      valSpan.textContent = String(v);
+      valSpan.textContent = String(item.val) + (item.exploded ? "!" : "");
       const tagSpan = document.createElement("span");
       tagSpan.className = "die-tag";
       tagSpan.textContent = dieLabel;
@@ -130,7 +301,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     const qty = getDiceQty();
     const mod = getModifier();
     const advTag = advMode === "adv" ? " (Advantage)" : advMode === "dis" ? " (Disadvantage)" : "";
-    const prefix = activeCustomDie && advMode === "normal" ? `${qty}× ${dieLabel}` : `${qty}${dieLabel}`;
+    const prefix = activeCustomDie ? `${qty}× ${dieLabel}` : `${qty}${dieLabel}`;
     diceSummary.textContent = `Ready to roll ${prefix}${formatMod(mod)}${advTag}.`;
   }
 
@@ -140,7 +311,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     if (advMode === "normal") {
       diceQtyInput.value = String(clamped);
       diceExprInput.value = "";
-      renderDiceTray(Array(clamped).fill("—"), getActiveDieLabel(), false);
+      renderDiceTray(Array.from({ length: clamped }, () => ({ val: "—" })), getActiveDieLabel(), false);
       updateReadyText();
     }
   }
@@ -202,13 +373,10 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
   customShuffleBtn.addEventListener("click", () => {
     const current = readEditorFaces();
-    if (current.length > 1) {
-      renderFacesEditor(shuffleArray(current));
-    }
+    if (current.length > 1) renderFacesEditor(shuffleArray(current));
   });
 
   customCancelBtn.addEventListener("click", closeCustomModal);
-
   customBackdrop.addEventListener("click", (e) => {
     if (e.target === customBackdrop) closeCustomModal();
   });
@@ -220,11 +388,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     customCounter++;
     const rawName = customNameInput.value.trim();
     const name = rawName || `Custom d${faces.length}`;
-    const customObj = {
-      id: `custom-${customCounter}`,
-      name,
-      faces
-    };
+    const customObj = { id: `custom-${customCounter}`, name, faces };
     customDice.push(customObj);
 
     const btn = document.createElement("button");
@@ -234,22 +398,18 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     btn.textContent = name;
     diceTypeGroup.appendChild(btn);
 
-    if (advMode !== "normal") {
-      advMode = "normal";
-      advBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.adv === "normal"));
-      diceQtyInput.value = String(savedNormalQty);
-    }
-
     diceExprInput.value = "";
     selectCustomDie(customObj);
+    observedFaceCounts.clear();
     const qty = getDiceQty();
-    renderDiceTray(Array(qty).fill("—"), getActiveDieLabel(), false);
+    renderDiceTray(Array.from({ length: qty }, () => ({ val: "—" })), getActiveDieLabel(), false);
     updateUI();
     updateReadyText();
+    ctxApp.refreshFairness();
     closeCustomModal();
   });
 
-  /* ===== Standard Die, Adv/Dis, Qty, Notation ===== */
+  /* ===== Standard Die, Adv/Dis (FIXED: preserves selected die!), Qty, Notation ===== */
   diceOpenCustomBtn.addEventListener("click", openCustomModal);
 
   diceTypeGroup.addEventListener("click", (e) => {
@@ -259,22 +419,17 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     diceExprInput.value = "";
     if (btn.dataset.customId) {
       const found = customDice.find((d) => d.id === btn.dataset.customId);
-      if (found) {
-        if (advMode !== "normal") {
-          advMode = "normal";
-          advBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.adv === "normal"));
-          diceQtyInput.value = String(savedNormalQty);
-        }
-        selectCustomDie(found);
-      }
+      if (found) selectCustomDie(found);
     } else if (btn.dataset.die) {
       selectStandardDie(parseInt(btn.dataset.die, 10));
     }
 
+    observedFaceCounts.clear();
     const qty = getDiceQty();
-    renderDiceTray(Array(qty).fill("—"), getActiveDieLabel(), false);
+    renderDiceTray(Array.from({ length: qty }, () => ({ val: "—" })), getActiveDieLabel(), false);
     updateUI();
     updateReadyText();
+    ctxApp.refreshFairness();
   });
 
   advBtns.forEach((btn) => {
@@ -287,16 +442,12 @@ window.createDiceTool = function createDiceTool(ctxApp) {
       advMode = nextMode;
       advBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
 
-      if (advMode !== "normal") {
-        selectStandardDie(20);
-        diceExprInput.value = "";
-        diceQtyInput.value = "2";
-      } else {
-        diceQtyInput.value = String(savedNormalQty);
-      }
+      // Keep whichever die is currently selected (do NOT reset to d20!)
+      diceExprInput.value = "";
+      diceQtyInput.value = advMode !== "normal" ? "2" : String(savedNormalQty);
 
       const qty = getDiceQty();
-      renderDiceTray(Array(qty).fill("—"), getActiveDieLabel(), false);
+      renderDiceTray(Array.from({ length: qty }, () => ({ val: "—" })), getActiveDieLabel(), false);
       updateUI();
       updateReadyText();
     });
@@ -314,12 +465,10 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
   diceQtyInput.addEventListener("input", () => {
     const q = parseInt(diceQtyInput.value, 10);
-    if (!Number.isNaN(q) && q >= 1) {
-      savedNormalQty = Math.min(50, q);
-    }
+    if (!Number.isNaN(q) && q >= 1) savedNormalQty = Math.min(50, q);
     diceExprInput.value = "";
     const qty = getDiceQty();
-    renderDiceTray(Array(qty).fill("—"), getActiveDieLabel(), false);
+    renderDiceTray(Array.from({ length: qty }, () => ({ val: "—" })), getActiveDieLabel(), false);
     updateReadyText();
   });
 
@@ -337,7 +486,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
       diceQtyInput.value = String(parsed.qty);
       diceModInput.value = String(parsed.mod);
       selectStandardDie(parsed.sides);
-      renderDiceTray(Array(parsed.qty).fill("—"), `d${parsed.sides}`, false);
+      renderDiceTray(Array.from({ length: parsed.qty }, () => ({ val: "—" })), `d${parsed.sides}`, false);
       updateUI();
       updateReadyText();
     }
@@ -362,59 +511,102 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     const numericFaces = faces.map((f) => Number(f)).filter((n) => !Number.isNaN(n));
     const allNumeric = numericFaces.length === faces.length;
     const maxNumericFace = allNumeric ? Math.max(...numericFaces) : undefined;
+    const canExplode = explodingCheck.checked && allNumeric && new Set(numericFaces).size > 1;
 
     diceQtyInput.value = String(qty);
-    lastSidesUsed = faces.length;
     ctxApp.setBusy(true);
 
     let ticks = 0;
     const timer = setInterval(() => {
       ticks++;
       Sound.tick();
-      const preview = Array.from({ length: qty }, () => faces[randInt(0, faces.length - 1)]);
+      const preview = Array.from({ length: qty }, () => ({
+        val: faces[randInt(0, faces.length - 1)]
+      }));
       renderDiceTray(preview, dieLabel, true);
 
       if (ticks >= 7) {
         clearInterval(timer);
-        const finalRolls = Array.from({ length: qty }, () => faces[randInt(0, faces.length - 1)]);
-        let chosenIdx;
-        let baseTotal = 0;
 
-        if (advMode === "adv") {
-          chosenIdx = Number(finalRolls[0]) >= Number(finalRolls[1]) ? 0 : 1;
-          baseTotal = Number(finalRolls[chosenIdx]);
-        } else if (advMode === "dis") {
-          chosenIdx = Number(finalRolls[0]) <= Number(finalRolls[1]) ? 0 : 1;
-          baseTotal = Number(finalRolls[chosenIdx]);
+        const items = [];
+        for (let i = 0; i < qty; i++) {
+          let val = faces[randInt(0, faces.length - 1)];
+          items.push({ val, exploded: false, dropped: false, chosen: false, crit: allNumeric && Number(val) === maxNumericFace });
+          if (canExplode) {
+            let chain = 0;
+            while (Number(val) === maxNumericFace && chain < 20) {
+              chain++;
+              val = faces[randInt(0, faces.length - 1)];
+              items.push({ val, exploded: true, dropped: false, chosen: false, crit: Number(val) === maxNumericFace });
+            }
+          }
+        }
+
+        // Record observed face counts
+        items.forEach((it) => {
+          const key = String(it.val);
+          observedFaceCounts.set(key, (observedFaceCounts.get(key) || 0) + 1);
+        });
+
+        let baseTotal = 0;
+        if (advMode === "adv" && items.length >= 2 && allNumeric) {
+          const idx = Number(items[0].val) >= Number(items[1].val) ? 0 : 1;
+          items.forEach((it, idx2) => {
+            if (idx2 === idx) it.chosen = true;
+            else it.dropped = true;
+          });
+          baseTotal = Number(items[idx].val);
+        } else if (advMode === "dis" && items.length >= 2 && allNumeric) {
+          const idx = Number(items[0].val) <= Number(items[1].val) ? 0 : 1;
+          items.forEach((it, idx2) => {
+            if (idx2 === idx) it.chosen = true;
+            else it.dropped = true;
+          });
+          baseTotal = Number(items[idx].val);
         } else if (allNumeric) {
-          baseTotal = finalRolls.reduce((a, b) => a + Number(b), 0);
+          // Drop Lowest / Drop Highest
+          if (dropLowestCheck.checked && items.length > 1) {
+            let minIdx = 0;
+            items.forEach((it, idx) => {
+              if (!it.dropped && Number(it.val) < Number(items[minIdx].val)) minIdx = idx;
+            });
+            items[minIdx].dropped = true;
+          }
+          if (dropHighestCheck.checked && items.filter((it) => !it.dropped).length > 1) {
+            let maxIdx = items.findIndex((it) => !it.dropped);
+            items.forEach((it, idx) => {
+              if (!it.dropped && Number(it.val) > Number(items[maxIdx].val)) maxIdx = idx;
+            });
+            if (maxIdx >= 0) items[maxIdx].dropped = true;
+          }
+          baseTotal = items.reduce((sum, it) => (it.dropped ? sum : sum + Number(it.val)), 0);
         }
 
         if (allNumeric) {
-          finalRolls.forEach((r) => {
-            totalRollsCount++;
-            totalDiceSum += Number(r);
+          items.forEach((it) => {
+            if (!it.dropped) {
+              totalRollsCount++;
+              totalDiceSum += Number(it.val);
+            }
           });
         }
 
-        const total = allNumeric ? baseTotal + mod : finalRolls.join(", ");
-        renderDiceTray(finalRolls, dieLabel, false, chosenIdx, maxNumericFace);
+        const total = allNumeric ? baseTotal + mod : items.map((i) => i.val).join(", ");
+        renderDiceTray(items, dieLabel, false);
 
         const modStr = allNumeric ? formatMod(mod) : "";
+        const advStr = advMode === "adv" ? " (Adv)" : advMode === "dis" ? " (Dis)" : "";
         const labelPrefix =
-          advMode === "adv"
-            ? `2d20 (Adv)${modStr}`
-            : advMode === "dis"
-            ? `2d20 (Dis)${modStr}`
-            : activeCustomDie && !exprParsed
-            ? `${qty}× ${dieLabel}${modStr}`
-            : `${qty}${dieLabel}${modStr}`;
+          activeCustomDie && !exprParsed
+            ? `${qty}× ${dieLabel}${advStr}${modStr}`
+            : `${qty}${dieLabel}${advStr}${modStr}`;
 
         diceSummary.innerHTML = `${labelPrefix} Total: <strong>${total}</strong>`;
+        const rollVals = items.map((i) => (i.dropped ? `(${i.val})` : String(i.val) + (i.exploded ? "!" : "")));
         const detail =
-          qty === 1 && (!allNumeric || mod === 0)
+          items.length === 1 && (!allNumeric || mod === 0)
             ? `${labelPrefix} → ${total}`
-            : `${labelPrefix} [${finalRolls.join(", ")}] = ${total}`;
+            : `${labelPrefix} [${rollVals.join(", ")}] = ${total}`;
 
         ctxApp.addHistory(
           "dice",
@@ -439,9 +631,14 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     diceQtyIncBtn.disabled = busy || advMode !== "normal";
     diceModInput.disabled = busy;
     diceExprInput.disabled = busy;
+    dropLowestCheck.disabled = busy;
+    dropHighestCheck.disabled = busy;
+    explodingCheck.disabled = busy;
+    renderMacrosBar();
   }
 
-  renderDiceTray(["—"], "d20", false);
+  renderMacrosBar();
+  renderDiceTray([{ val: "—" }], "d20", false);
   updateReadyText();
 
   return {
@@ -461,14 +658,49 @@ window.createDiceTool = function createDiceTool(ctxApp) {
         { label: "RNG Source", value: "crypto.getRandomValues() (Unbiased)" },
         { label: `Theoretical Avg (${getActiveDieLabel()})`, value: expectedAvg },
         {
-          label: "Observed Avg (All Dice)",
+          label: "Observed Avg",
           value: totalRollsCount > 0 ? `${observedAvg} (${totalRollsCount} dice)` : "0 dice"
         }
       ];
     },
+    getDistributionData(simCount) {
+      const faces = getActiveFaces();
+      const totalFaces = faces.length;
+      const uniqueFaces = Array.from(new Set(faces.map(String)));
+      if (uniqueFaces.length > 30) return null; // keep table compact
+
+      const faceFreq = new Map();
+      faces.forEach((f) => {
+        const k = String(f);
+        faceFreq.set(k, (faceFreq.get(k) || 0) + 1);
+      });
+
+      const counts = new Map();
+      if (simCount) {
+        for (let i = 0; i < simCount; i++) {
+          const k = String(faces[randInt(0, totalFaces - 1)]);
+          counts.set(k, (counts.get(k) || 0) + 1);
+        }
+      } else {
+        uniqueFaces.forEach((k) => counts.set(k, observedFaceCounts.get(k) || 0));
+      }
+
+      const totalObs = Array.from(counts.values()).reduce((a, b) => a + b, 0);
+      return uniqueFaces.map((k) => {
+        const obs = counts.get(k) || 0;
+        const expPct = formatPct(faceFreq.get(k) || 0, totalFaces);
+        return {
+          label: k,
+          obs,
+          obsPct: totalObs > 0 ? formatPct(obs, totalObs) : "0.00%",
+          expPct
+        };
+      });
+    },
     resetStats() {
       totalRollsCount = 0;
       totalDiceSum = 0;
+      observedFaceCounts.clear();
     }
   };
 };

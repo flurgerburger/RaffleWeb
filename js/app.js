@@ -11,6 +11,7 @@
 
   const navTabs = document.querySelectorAll(".nav-tab");
   const toolPanels = document.querySelectorAll(".tool-panel");
+  const stageModeBtn = document.getElementById("stage-mode-btn");
   const soundToggleBtn = document.getElementById("sound-toggle-btn");
   const helpBtn = document.getElementById("help-btn");
 
@@ -39,7 +40,17 @@
     pushRemovalUndo,
     refreshFairness,
     refreshContextControls,
-    getRaffleActiveNames: () => (tools.raffle ? tools.raffle.getActiveNames() : [])
+    getRaffleActiveNames: () => (tools.raffle ? tools.raffle.getActiveNames() : []),
+    sendToTeams(names) {
+      if (busy) return;
+      tools.teams.loadFromRaffle(names, false);
+      setActiveTool("teams");
+    },
+    sendToTournament(names) {
+      if (busy) return;
+      tools.teams.loadFromRaffle(names, true);
+      setActiveTool("teams");
+    }
   };
 
   tools.raffle = window.createRaffleTool(ctxApp);
@@ -95,6 +106,19 @@
     refreshFairness();
     refreshContextControls();
   }
+
+  function toggleStageMode(forceVal) {
+    const next = typeof forceVal === "boolean" ? forceVal : !document.body.classList.contains("is-stage-mode");
+    document.body.classList.toggle("is-stage-mode", next);
+    stageModeBtn.classList.toggle("is-on", next);
+    stageModeBtn.setAttribute("aria-pressed", String(next));
+    stageModeBtn.textContent = next ? "Exit Stage" : "Stage Mode";
+    if (activeTool === "raffle") {
+      tools.raffle.onActivate();
+    }
+  }
+
+  stageModeBtn.addEventListener("click", () => toggleStageMode());
 
   function addHistory(toolKey, badgeLabel, value, auditInfo) {
     drawSeq++;
@@ -178,7 +202,43 @@
     });
   }
 
-  function refreshFairness() {
+  function renderDistributionSection(distRows, isSimulated) {
+    const wrap = document.createElement("div");
+    wrap.className = "dist-table-wrap";
+    const table = document.createElement("table");
+    table.className = "dist-table";
+    table.innerHTML =
+      "<thead><tr><th>Outcome</th><th>Obs</th><th>Obs %</th><th>Exp %</th></tr></thead>";
+    const tbody = document.createElement("tbody");
+    distRows.forEach((r) => {
+      const tr = document.createElement("tr");
+      const tdLabel = document.createElement("td");
+      tdLabel.textContent = r.label;
+      const tdObs = document.createElement("td");
+      tdObs.textContent = String(r.obs);
+      const tdObsPct = document.createElement("td");
+      tdObsPct.textContent = r.obsPct;
+      const tdExpPct = document.createElement("td");
+      tdExpPct.textContent = r.expPct;
+      tr.appendChild(tdLabel);
+      tr.appendChild(tdObs);
+      tr.appendChild(tdObsPct);
+      tr.appendChild(tdExpPct);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    if (isSimulated) {
+      const note = document.createElement("div");
+      note.className = "hint";
+      note.style.marginTop = "0.35rem";
+      note.textContent = "Simulated 10,000 uniform draws via crypto.getRandomValues().";
+      fairnessBody.appendChild(note);
+    }
+    fairnessBody.appendChild(wrap);
+  }
+
+  function refreshFairness(simCount) {
     const tool = tools[activeTool];
     if (!tool || typeof tool.getFairnessStats !== "function") return;
     const rows = tool.getFairnessStats();
@@ -194,6 +254,19 @@
       div.appendChild(strong);
       fairnessBody.appendChild(div);
     });
+
+    if (typeof tool.getDistributionData === "function") {
+      const distRows = tool.getDistributionData(simCount);
+      if (distRows && distRows.length > 0) {
+        const simBtn = document.createElement("button");
+        simBtn.type = "button";
+        simBtn.className = "btn-secondary btn-sm";
+        simBtn.textContent = "Simulate 10,000 Draws";
+        simBtn.addEventListener("click", () => refreshFairness(10000));
+        fairnessBody.appendChild(simBtn);
+        renderDistributionSection(distRows, Boolean(simCount));
+      }
+    }
   }
 
   navTabs.forEach((btn) => {
@@ -320,14 +393,24 @@
     reader.readAsText(file);
   });
 
-  // Global keyboard shortcuts (1-5 switch tabs, Space triggers primary action)
+  // Global keyboard shortcuts (1-5 switch tabs, Space triggers primary action, F toggles Stage Mode)
   document.addEventListener("keydown", (e) => {
     const tag = document.activeElement ? document.activeElement.tagName : "";
     const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     if (isTyping) return;
 
-    // Ignore shortcuts when a modal is open
+    if (e.key === "Escape" && document.body.classList.contains("is-stage-mode")) {
+      toggleStageMode(false);
+      return;
+    }
+
     if (document.querySelector(".modal-backdrop.is-open")) return;
+
+    if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      toggleStageMode();
+      return;
+    }
 
     if (e.key >= "1" && e.key <= "5") {
       const idx = parseInt(e.key, 10) - 1;

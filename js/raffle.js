@@ -16,10 +16,14 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   const entriesInput = document.getElementById("entries-input");
   const clearInputBtn = document.getElementById("raffle-clear-input-btn");
   const poolCount = document.getElementById("pool-count");
+  const poolShuffleBtn = document.getElementById("pool-shuffle-btn");
+  const sendToBtn = document.getElementById("send-to-btn");
+  const sendToMenu = document.getElementById("send-to-menu");
   const poolList = document.getElementById("pool-list");
   const raffleSubTabs = document.querySelectorAll("[data-raffle-mode]");
   const drawCountInput = document.getElementById("raffle-draw-count");
   const autoElimCheckbox = document.getElementById("raffle-auto-elim");
+  const suspenseToggle = document.getElementById("raffle-suspense-toggle");
   const wheelWrapper = document.getElementById("wheel-wrapper");
   const wheelCanvas = document.getElementById("wheel-canvas");
   const wheelCtx = wheelCanvas.getContext("2d");
@@ -34,14 +38,27 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   const winnerBannerLabel = winnerBanner.querySelector(".winner-banner-label");
   const winnerBannerValue = document.getElementById("winner-banner-value");
   const removeWinnerKeepBtn = document.getElementById("remove-winner-keep-btn");
+  const pinPodiumBtn = document.getElementById("pin-podium-btn");
+  const podiumBox = document.getElementById("podium-box");
+  const podiumClearBtn = document.getElementById("podium-clear-btn");
+
+  const turnOrderBackdrop = document.getElementById("turn-order-backdrop");
+  const turnOrderList = document.getElementById("turn-order-list");
+  const turnOrderCloseBtn = document.getElementById("turn-order-close-btn");
+  const turnOrderReshuffleBtn = document.getElementById("turn-order-reshuffle-btn");
+  const turnOrderCopyBtn = document.getElementById("turn-order-copy-btn");
 
   let entries = []; // { name: string, paused: boolean }
   let inputDirty = false;
   let mode = "wheel";
   let wheelRotation = 0;
   let slotIndex = 0;
-  let lastWinners = []; // array of { index, name }
+  let lastWinners = [];
   let lastWinnersRemoved = false;
+  let lastWinnerName = "";
+  const podium = ["", "", ""];
+  let currentTurnOrder = [];
+  const observedRaffleCounts = new Map();
 
   function getActiveEntries() {
     return entries.filter((e) => !e.paused);
@@ -262,15 +279,37 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     raffleSpinBtn.textContent = mode === "card" ? "Draw" : "Spin";
     raffleResetBtn.disabled = !hasAnything || busy;
     clearInputBtn.disabled = !hasAnything || busy;
+    poolShuffleBtn.disabled = entries.length < 2 || busy;
+    sendToBtn.disabled = activeCount === 0 || busy;
     entriesInput.disabled = busy;
     drawCountInput.disabled = busy;
     autoElimCheckbox.disabled = busy;
+    suspenseToggle.disabled = busy;
     raffleSubTabs.forEach((t) => (t.disabled = busy));
     removeWinnerKeepBtn.disabled = busy || lastWinnersRemoved || lastWinners.length === 0;
+    pinPodiumBtn.disabled = busy || !lastWinnerName;
 
     poolList.querySelectorAll(".pool-action-btn").forEach((btn) => {
       btn.disabled = busy;
     });
+  }
+
+  function renderPodium() {
+    const hasAny = podium.some((n) => n !== "");
+    podiumBox.classList.toggle("is-hidden", !hasAny);
+    podium.forEach((name, idx) => {
+      const slotEl = podiumBox.querySelector(`[data-podium-slot="${idx}"]`);
+      if (!slotEl) return;
+      slotEl.classList.toggle("is-filled", name !== "");
+      const nameEl = slotEl.querySelector(".podium-name");
+      nameEl.textContent = name || "—";
+      nameEl.title = name || "";
+    });
+  }
+
+  function suspenseEase(t) {
+    // Dramatic slow-mo crawl in the final ~30% of progress
+    return 1 - Math.pow(1 - t, 6);
   }
 
   function setMode(next) {
@@ -356,8 +395,13 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const display = names.join(", ");
     const odds = formatPct(1, poolSizeBefore);
 
+    names.forEach((n) => {
+      observedRaffleCounts.set(n, (observedRaffleCounts.get(n) || 0) + 1);
+    });
+
     lastWinners = pickedEntries.slice();
     lastWinnersRemoved = false;
+    lastWinnerName = names[0] || "";
 
     winnerBannerValue.textContent = display;
     winnerBanner.classList.add("is-visible");
@@ -397,13 +441,15 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const extraSpins = (isMulti ? 3 + randInt(0, 1) : 5 + randInt(0, 2)) * twoPi;
     const startRot = wheelRotation;
     const totalDelta = extraSpins + deltaMod;
-    const duration = (isMulti ? 2300 : 3600) + randInt(0, 400);
+    const isSuspense = suspenseToggle.checked;
+    const duration = (isMulti ? 2300 : isSuspense ? 5100 : 3600) + randInt(0, 400);
     const startTime = performance.now();
     let lastSliceTick = -1;
 
     function frame(now) {
       const progress = Math.min(1, (now - startTime) / duration);
-      wheelRotation = startRot + totalDelta * easeOutQuart(progress);
+      const eased = isSuspense ? suspenseEase(progress) : easeOutQuart(progress);
+      wheelRotation = startRot + totalDelta * eased;
       drawWheel();
 
       const currentSlice = Math.floor(wheelRotation / sliceAngle);
@@ -434,13 +480,15 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const extraCycles = Math.ceil(minItems / count) * count;
     const startIdx = slotIndex;
     const totalDelta = extraCycles + deltaMod;
-    const duration = (isMulti ? 2100 : 3200) + randInt(0, 400);
+    const isSuspense = suspenseToggle.checked;
+    const duration = (isMulti ? 2100 : isSuspense ? 4700 : 3200) + randInt(0, 400);
     const startTime = performance.now();
     let lastRowTick = -1;
 
     function frame(now) {
       const progress = Math.min(1, (now - startTime) / duration);
-      const pos = startIdx + totalDelta * easeOutQuart(progress);
+      const eased = isSuspense ? suspenseEase(progress) : easeOutQuart(progress);
+      const pos = startIdx + totalDelta * eased;
       renderSlot(pos);
 
       const row = Math.floor(pos);
@@ -526,6 +574,8 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
 
       function onLand() {
         pickedBatch.push(chosen);
+        lastWinnerName = chosen.name;
+        observedRaffleCounts.set(chosen.name, (observedRaffleCounts.get(chosen.name) || 0) + 1);
         winnerBannerLabel.textContent =
           stepNum < k ? `Drawing ${stepNum} of ${k}` : `All ${k} Winners Selected`;
         winnerBannerValue.textContent = pickedBatch.map((e) => e.name).join(", ");
@@ -578,6 +628,105 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
 
   raffleResetBtn.addEventListener("click", resetAll);
   clearInputBtn.addEventListener("click", resetAll);
+
+  poolShuffleBtn.addEventListener("click", () => {
+    if (ctxApp.isBusy() || entries.length < 2) return;
+    entries = shuffleArray(entries);
+    wheelRotation = 0;
+    slotIndex = 0;
+    drawWheel();
+    renderSlot();
+    renderPool();
+    updateUI();
+    Sound.tick();
+  });
+
+  sendToBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (ctxApp.isBusy() || getActiveEntries().length === 0) return;
+    sendToMenu.classList.toggle("is-open");
+  });
+
+  document.addEventListener("click", () => {
+    sendToMenu.classList.remove("is-open");
+  });
+
+  sendToMenu.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-send-target]");
+    if (!item) return;
+    sendToMenu.classList.remove("is-open");
+    const target = item.dataset.sendTarget;
+    const activeNames = getActiveEntries().map((en) => en.name);
+    if (activeNames.length === 0) return;
+
+    if (target === "teams") {
+      ctxApp.sendToTeams(activeNames);
+    } else if (target === "tournament") {
+      ctxApp.sendToTournament(activeNames);
+    } else if (target === "turn-order") {
+      openTurnOrderModal(activeNames);
+    }
+  });
+
+  function renderTurnOrderList() {
+    turnOrderList.innerHTML = "";
+    currentTurnOrder.forEach((name) => {
+      const li = document.createElement("li");
+      li.style.padding = "0.25rem 0";
+      li.textContent = name;
+      turnOrderList.appendChild(li);
+    });
+  }
+
+  function openTurnOrderModal(names) {
+    currentTurnOrder = shuffleArray(names);
+    renderTurnOrderList();
+    turnOrderBackdrop.classList.add("is-open");
+  }
+
+  turnOrderCloseBtn.addEventListener("click", () => turnOrderBackdrop.classList.remove("is-open"));
+  turnOrderBackdrop.addEventListener("click", (e) => {
+    if (e.target === turnOrderBackdrop) turnOrderBackdrop.classList.remove("is-open");
+  });
+  turnOrderReshuffleBtn.addEventListener("click", () => {
+    currentTurnOrder = shuffleArray(currentTurnOrder);
+    renderTurnOrderList();
+    Sound.tick();
+  });
+  turnOrderCopyBtn.addEventListener("click", () => {
+    const text = currentTurnOrder.map((n, i) => `${i + 1}. ${n}`).join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        turnOrderCopyBtn.textContent = "Copied!";
+        setTimeout(() => (turnOrderCopyBtn.textContent = "Copy Order"), 1400);
+      }).catch(() => {});
+    }
+  });
+
+  pinPodiumBtn.addEventListener("click", () => {
+    if (!lastWinnerName) return;
+    const emptyIdx = podium.findIndex((x) => x === "");
+    const targetIdx = emptyIdx >= 0 ? emptyIdx : 2;
+    podium[targetIdx] = lastWinnerName;
+    renderPodium();
+  });
+
+  podiumClearBtn.addEventListener("click", () => {
+    podium[0] = "";
+    podium[1] = "";
+    podium[2] = "";
+    renderPodium();
+  });
+
+  podiumBox.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-podium-clear]");
+    if (!btn) return;
+    const idx = parseInt(btn.dataset.podiumClear, 10);
+    if (idx >= 0 && idx < 3) {
+      podium[idx] = "";
+      renderPodium();
+    }
+  });
 
   entriesInput.addEventListener("input", () => {
     inputDirty = true;
@@ -647,6 +796,31 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
         { label: "Active / Total Pool", value: `${active} / ${total}` },
         { label: "Odds per Active Entry", value: active > 0 ? `1 of ${active} (${formatPct(1, active)})` : "—" }
       ];
+    },
+    getDistributionData(simCount) {
+      const active = getActiveEntries();
+      if (active.length === 0 || active.length > 30) return null;
+      const names = active.map((e) => e.name);
+      const counts = new Map();
+      if (simCount) {
+        for (let i = 0; i < simCount; i++) {
+          const pick = names[randInt(0, names.length - 1)];
+          counts.set(pick, (counts.get(pick) || 0) + 1);
+        }
+      } else {
+        names.forEach((n) => counts.set(n, observedRaffleCounts.get(n) || 0));
+      }
+      const totalObs = Array.from(counts.values()).reduce((a, b) => a + b, 0);
+      const expPct = formatPct(1, names.length);
+      return names.map((n) => {
+        const obs = counts.get(n) || 0;
+        return {
+          label: n,
+          obs,
+          obsPct: totalObs > 0 ? formatPct(obs, totalObs) : "0.00%",
+          expPct
+        };
+      });
     },
     exportState() {
       return {

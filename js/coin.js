@@ -287,6 +287,24 @@ window.createCoinTool = function createCoinTool(ctxApp) {
         }
       ];
     },
+    getDistributionData(simCount) {
+      const { a, b } = getLabels();
+      let obsA = totalA;
+      let obsB = totalB;
+      if (simCount) {
+        obsA = 0;
+        obsB = 0;
+        for (let i = 0; i < simCount; i++) {
+          if (randInt(0, 1) === 0) obsA++;
+          else obsB++;
+        }
+      }
+      const total = obsA + obsB;
+      return [
+        { label: a, obs: obsA, obsPct: total > 0 ? formatPct(obsA, total) : "0.00%", expPct: "50.00%" },
+        { label: b, obs: obsB, obsPct: total > 0 ? formatPct(obsB, total) : "0.00%", expPct: "50.00%" }
+      ];
+    },
     resetStats() {
       totalA = 0;
       totalB = 0;

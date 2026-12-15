@@ -2,10 +2,13 @@ window.createBingoTool = function createBingoTool(ctxApp) {
   const { randInt, formatPct } = window.CoinFlipUtils;
   const Sound = window.CoinFlipSound;
 
+  const BINGO_LETTERS = ["B", "I", "N", "G", "O"];
+
   const bingoMinInput = document.getElementById("bingo-min");
   const bingoMaxInput = document.getElementById("bingo-max");
   const bingoApplyBtn = document.getElementById("bingo-apply-btn");
   const bingoAutoElim = document.getElementById("bingo-auto-elim");
+  const bingoLettersToggle = document.getElementById("bingo-letters-toggle");
   const bingoCurrentNum = document.getElementById("bingo-current-num");
   const bingoRemaining = document.getElementById("bingo-remaining");
   const bingoResetBtn = document.getElementById("bingo-reset-btn");
@@ -17,8 +20,46 @@ window.createBingoTool = function createBingoTool(ctxApp) {
   let bingoPool = [];
   const bingoCalled = new Set();
 
+  function isClassicBingoRange() {
+    return bingoMin === 1 && bingoMax === 75;
+  }
+
+  function formatBingoLabel(n) {
+    if (bingoLettersToggle.checked && isClassicBingoRange()) {
+      const idx = Math.floor((n - 1) / 15);
+      return `${BINGO_LETTERS[idx]}-${n}`;
+    }
+    return String(n);
+  }
+
   function renderBoard() {
     bingoBoard.innerHTML = "";
+    const useCols = bingoLettersToggle.checked && isClassicBingoRange();
+    bingoBoard.classList.toggle("is-bingo-cols", useCols);
+
+    if (useCols) {
+      for (let colIdx = 0; colIdx < 5; colIdx++) {
+        const col = document.createElement("div");
+        col.className = "bingo-col";
+
+        const header = document.createElement("div");
+        header.className = "bingo-col-header";
+        header.textContent = BINGO_LETTERS[colIdx];
+        col.appendChild(header);
+
+        const start = colIdx * 15 + 1;
+        const end = start + 14;
+        for (let n = start; n <= end; n++) {
+          const cell = document.createElement("div");
+          cell.className = "bingo-cell" + (bingoCalled.has(n) ? " is-called" : "");
+          cell.textContent = String(n);
+          col.appendChild(cell);
+        }
+        bingoBoard.appendChild(col);
+      }
+      return;
+    }
+
     for (let n = bingoMin; n <= bingoMax; n++) {
       const cell = document.createElement("div");
       cell.className = "bingo-cell" + (bingoCalled.has(n) ? " is-called" : "");
@@ -31,6 +72,7 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     const total = bingoMax - bingoMin + 1;
     bingoRemaining.textContent = `${bingoPool.length} / ${total} remaining`;
     bingoDrawBtn.disabled = ctxApp.isBusy() || bingoPool.length === 0;
+    bingoLettersToggle.disabled = ctxApp.isBusy() || !isClassicBingoRange();
   }
 
   function resetPool() {
@@ -75,13 +117,18 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     if (!ctxApp.isBusy()) resetPool();
   });
 
+  bingoLettersToggle.addEventListener("change", () => {
+    renderBoard();
+  });
+
   bingoDrawBtn.addEventListener("click", () => {
     if (ctxApp.isBusy() || bingoPool.length === 0) return;
     const beforeCount = bingoPool.length;
     const idx = randInt(0, beforeCount - 1);
     const drawn = bingoPool[idx];
+    const displayLabel = formatBingoLabel(drawn);
 
-    bingoCurrentNum.textContent = String(drawn);
+    bingoCurrentNum.textContent = displayLabel;
     bingoCalled.add(drawn);
 
     if (bingoAutoElim.checked) {
@@ -95,7 +142,7 @@ window.createBingoTool = function createBingoTool(ctxApp) {
     ctxApp.addHistory(
       "bingo",
       "Bingo",
-      `#${drawn}`,
+      displayLabel,
       `${bingoPool.length} left · ${formatPct(1, beforeCount)} draw odds`
     );
     Sound.chime();
@@ -118,6 +165,30 @@ window.createBingoTool = function createBingoTool(ctxApp) {
         { label: "Pool Remaining", value: `${rem} / ${total}` },
         { label: "Next Draw Odds", value: rem > 0 ? `1 of ${rem} (${formatPct(1, rem)})` : "Pool Empty" }
       ];
+    },
+    getDistributionData(simCount) {
+      const rem = bingoPool.length;
+      if (rem === 0 || rem > 30) return null;
+      const counts = new Map();
+      if (simCount) {
+        for (let i = 0; i < simCount; i++) {
+          const val = bingoPool[randInt(0, rem - 1)];
+          counts.set(val, (counts.get(val) || 0) + 1);
+        }
+      } else {
+        bingoPool.forEach((n) => counts.set(n, 0));
+      }
+      const totalObs = Array.from(counts.values()).reduce((a, b) => a + b, 0);
+      const expPct = formatPct(1, rem);
+      return bingoPool.map((n) => {
+        const obs = counts.get(n) || 0;
+        return {
+          label: formatBingoLabel(n),
+          obs,
+          obsPct: totalObs > 0 ? formatPct(obs, totalObs) : "0.00%",
+          expPct
+        };
+      });
     },
     exportState() {
       return {
