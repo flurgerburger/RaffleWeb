@@ -84,6 +84,12 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     } catch (_) {}
   }
 
+  function formatFormulaDisplay(formula) {
+    const parsed = parseExpression(formula);
+    if (!parsed) return formula;
+    return `${parsed.qty} × [${parsed.sides}-sided]${formatMod(parsed.mod)}`;
+  }
+
   function renderMacrosBar() {
     macrosBar.innerHTML = "";
     const busy = ctxApp.isBusy();
@@ -107,7 +113,8 @@ window.createDiceTool = function createDiceTool(ctxApp) {
       if (macro.dropLowest) tags.push("Drop Low");
       if (macro.dropHighest) tags.push("Drop High");
       if (macro.exploding) tags.push("Exploding !");
-      const metaText = tags.length ? `${macro.formula} · ${tags.join(", ")}` : macro.formula;
+      const displayFormula = formatFormulaDisplay(macro.formula);
+      const metaText = tags.length ? `${displayFormula} · ${tags.join(", ")}` : displayFormula;
 
       const nameSpan = document.createElement("span");
       nameSpan.className = "macro-sidebar-name";
@@ -209,7 +216,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     editingMacroId = macro ? macro.id : null;
     macroTitleEl.textContent = macro ? "Edit Dice Macro" : "New Dice Macro";
     macroNameInput.value = macro ? macro.name : "";
-    macroFormulaInput.value = macro ? macro.formula : `${getDiceQty()}${getActiveDieLabel()}${formatMod(getModifier())}`;
+    macroFormulaInput.value = macro ? macro.formula : `${getDiceQty()}d${activeCustomDie ? activeCustomDie.faces.length : selectedDie}${formatMod(getModifier())}`;
     macroDropLowCheck.checked = macro ? Boolean(macro.dropLowest) : dropLowestCheck.checked;
     macroDropHighCheck.checked = macro ? Boolean(macro.dropHighest) : dropHighestCheck.checked;
     macroExplodingCheck.checked = macro ? Boolean(macro.exploding) : explodingCheck.checked;
@@ -268,7 +275,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
   function getActiveDieLabel() {
     if (activeCustomDie) return activeCustomDie.name;
-    return `d${selectedDie}`;
+    return `${selectedDie}-sided`;
   }
 
   function getActiveFaces() {
@@ -355,7 +362,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
     const qty = getDiceQty();
     const mod = getModifier();
     const advTag = advMode === "adv" ? " (Advantage)" : advMode === "dis" ? " (Disadvantage)" : "";
-    const prefix = activeCustomDie ? `${qty}× ${dieLabel}` : `${qty}${dieLabel}`;
+    const prefix = `${qty} × [${dieLabel}]`;
     diceSummary.textContent = `Ready to roll ${prefix}${formatMod(mod)}${advTag}.`;
   }
 
@@ -540,7 +547,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
       diceQtyInput.value = String(parsed.qty);
       diceModInput.value = String(parsed.mod);
       selectStandardDie(parsed.sides);
-      renderDiceTray(Array.from({ length: parsed.qty }, () => ({ val: "—" })), `d${parsed.sides}`, false);
+      renderDiceTray(Array.from({ length: parsed.qty }, () => ({ val: "—" })), `${parsed.sides}-sided`, false);
       updateUI();
       updateReadyText();
     }
@@ -557,7 +564,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
     if (exprParsed) {
       faces = Array.from({ length: exprParsed.sides }, (_, i) => i + 1);
-      dieLabel = `d${exprParsed.sides}`;
+      dieLabel = `${exprParsed.sides}-sided`;
       qty = exprParsed.qty;
       mod = exprParsed.mod;
     }
@@ -650,10 +657,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
 
         const modStr = allNumeric ? formatMod(mod) : "";
         const advStr = advMode === "adv" ? " (Adv)" : advMode === "dis" ? " (Dis)" : "";
-        const labelPrefix =
-          activeCustomDie && !exprParsed
-            ? `${qty}× ${dieLabel}${advStr}${modStr}`
-            : `${qty}${dieLabel}${advStr}${modStr}`;
+        const labelPrefix = `${qty} × [${dieLabel}]${advStr}${modStr}`;
 
         diceSummary.innerHTML = `${labelPrefix} Total: <strong>${total}</strong>`;
         const rollVals = items.map((i) => (i.dropped ? `(${i.val})` : String(i.val) + (i.exploded ? "!" : "")));
@@ -695,7 +699,7 @@ window.createDiceTool = function createDiceTool(ctxApp) {
   }
 
   renderMacrosBar();
-  renderDiceTray([{ val: "—" }], "d20", false);
+  renderDiceTray([{ val: "—" }], "20-sided", false);
   updateReadyText();
 
   return {

@@ -738,8 +738,41 @@ window.createTournamentModule = function createTournamentModule(ctxApp) {
 
   render();
 
+  function getTeamScores() {
+    if (!state) return null;
+    const allMatches = [];
+    if (state.format === "roundrobin") {
+      state.rrMatches.forEach((m) => allMatches.push(m));
+    } else {
+      state.rounds.forEach((r) => r.forEach((m) => allMatches.push(m)));
+      if (state.thirdMatch) allMatches.push(state.thirdMatch);
+      if (state.losersRounds) state.losersRounds.forEach((r) => r.forEach((m) => allMatches.push(m)));
+      if (state.grandFinal) allMatches.push(state.grandFinal);
+    }
+
+    const hasRealActivity = allMatches.some(
+      (m) => m.s1 > 0 || m.s2 > 0 || (m.winner && m.loser !== "BYE")
+    );
+    if (!hasRealActivity) return null;
+
+    if (state.format === "roundrobin") {
+      return computeRRStandings().map((r) => ({ name: r.team, score: r.pts }));
+    }
+
+    const scoreMap = new Map();
+    allMatches.forEach((m) => {
+      if (m.t1 && m.t1 !== "BYE" && !scoreMap.has(m.t1)) scoreMap.set(m.t1, 0);
+      if (m.t2 && m.t2 !== "BYE" && !scoreMap.has(m.t2)) scoreMap.set(m.t2, 0);
+      if (m.winner && m.winner !== "BYE" && m.loser !== "BYE") {
+        scoreMap.set(m.winner, (scoreMap.get(m.winner) || 0) + 1);
+      }
+    });
+    return Array.from(scoreMap.entries()).map(([name, score]) => ({ name, score }));
+  }
+
   return {
     generate,
+    getTeamScores,
     onGenerateClick(getTeamNamesFn) {
       generateBtn.addEventListener("click", () => {
         if (isSimulating) return;

@@ -1,6 +1,6 @@
 (function () {
   const Sound = window.CoinFlipSound;
-  const TOOL_ORDER = ["raffle", "coin", "dice", "bingo", "teams"];
+  const TOOL_ORDER = ["raffle", "coin", "dice", "bingo", "teams", "host", "party"];
 
   let activeTool = "raffle";
   let historyScope = "current"; // "current" | "all"
@@ -41,6 +41,8 @@
     refreshFairness,
     refreshContextControls,
     getRaffleActiveNames: () => (tools.raffle ? tools.raffle.getActiveNames() : []),
+    getTeamNamesList: () => (tools.teams ? tools.teams.getTeamNamesList() : []),
+    getTeamScoreEntries: () => (tools.teams ? tools.teams.getTeamScores() : null),
     sendToTeams(names) {
       if (busy) return;
       tools.teams.loadFromRaffle(names, false);
@@ -58,6 +60,8 @@
   tools.dice = window.createDiceTool(ctxApp);
   tools.bingo = window.createBingoTool(ctxApp);
   tools.teams = window.createTeamsTool(ctxApp);
+  tools.host = window.createHostTool(ctxApp);
+  tools.party = window.createPartyTool(ctxApp);
 
   function refreshContextControls() {
     const showUndo = activeTool === "raffle" || activeTool === "bingo";
@@ -412,7 +416,15 @@
       return;
     }
 
-    if (e.key >= "1" && e.key <= "5") {
+    if ((e.key === "p" || e.key === "P") && activeTool === "host") {
+      e.preventDefault();
+      if (tools.host && typeof tools.host.togglePause === "function") {
+        tools.host.togglePause();
+      }
+      return;
+    }
+
+    if (e.key >= "1" && e.key <= "7") {
       const idx = parseInt(e.key, 10) - 1;
       if (TOOL_ORDER[idx]) {
         e.preventDefault();

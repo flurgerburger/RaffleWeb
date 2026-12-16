@@ -16,6 +16,8 @@
   <script defer src="js/bingo.js"></script>
   <script defer src="js/tournament.js"></script>
   <script defer src="js/teams.js"></script>
+  <script defer src="js/host.js"></script>
+  <script defer src="js/party.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 
@@ -55,6 +57,8 @@
         <button type="button" class="nav-tab" data-tool="dice" role="tab" aria-selected="false">Dice Roller</button>
         <button type="button" class="nav-tab" data-tool="bingo" role="tab" aria-selected="false">Number Caller</button>
         <button type="button" class="nav-tab" data-tool="teams" role="tab" aria-selected="false">Team Splitter</button>
+        <button type="button" class="nav-tab" data-tool="host" role="tab" aria-selected="false">Host Tools</button>
+        <button type="button" class="nav-tab" data-tool="party" role="tab" aria-selected="false">Cards &amp; Party</button>
       </nav>
     </header>
 
@@ -72,7 +76,7 @@
                 <textarea id="entries-input" class="textarea"
                   placeholder="Paste comma- or newline-separated entries, or a single number N" spellcheck="false"
                   autocomplete="off"></textarea>
-                <p class="hint">Commas, new lines, or a single number N (1 through N).</p>
+                <p class="hint">Commas, new lines, optional Name: Weight (e.g. Alice: 3), or N.</p>
               </div>
 
               <button type="button" id="raffle-clear-input-btn" class="btn-secondary btn-sm" disabled>Reset List</button>
@@ -273,12 +277,12 @@
             <div class="card dice-stage">
               <div class="dice-controls dice-controls-primary">
                 <div id="dice-type-group" class="pill-group" role="group" aria-label="Die type">
-                  <button type="button" class="pill-btn" data-die="4">d4</button>
-                  <button type="button" class="pill-btn" data-die="6">d6</button>
-                  <button type="button" class="pill-btn" data-die="8">d8</button>
-                  <button type="button" class="pill-btn" data-die="10">d10</button>
-                  <button type="button" class="pill-btn" data-die="12">d12</button>
-                  <button type="button" class="pill-btn is-active" data-die="20">d20</button>
+                  <button type="button" class="pill-btn" data-die="4">4-sided</button>
+                  <button type="button" class="pill-btn" data-die="6">6-sided</button>
+                  <button type="button" class="pill-btn" data-die="8">8-sided</button>
+                  <button type="button" class="pill-btn" data-die="10">10-sided</button>
+                  <button type="button" class="pill-btn" data-die="12">12-sided</button>
+                  <button type="button" class="pill-btn is-active" data-die="20">20-sided</button>
                 </div>
 
                 <button type="button" id="dice-open-custom-btn" class="btn-secondary btn-sm">+ Custom Die</button>
@@ -510,6 +514,186 @@
             </div>
           </div>
         </section>
+
+        <!-- ====================================================================
+             SCREEN 6: HOST TOOLS (TIMER / CHESS CLOCK & LIVE SCOREBOARD)
+             ==================================================================== -->
+        <section id="panel-host" class="tool-panel" aria-label="Host Tools">
+          <div class="card stage-card">
+            <div class="sub-tabs" role="tablist" aria-label="Host utility">
+              <button type="button" class="sub-tab is-active" data-host-view="timer" role="tab" aria-selected="true">Timer &amp; Clock</button>
+              <button type="button" class="sub-tab" data-host-view="scoreboard" role="tab" aria-selected="false">Scoreboard</button>
+            </div>
+
+            <div id="host-view-timer" class="host-subpanel">
+              <div class="option-row">
+                <div class="pill-group" role="group" aria-label="Timer mode">
+                  <button type="button" class="pill-btn is-active" data-timer-mode="countdown">Countdown</button>
+                  <button type="button" class="pill-btn" data-timer-mode="stopwatch">Stopwatch</button>
+                  <button type="button" class="pill-btn" data-timer-mode="chess">Chess Clock</button>
+                </div>
+              </div>
+
+              <div id="timer-presets-row" class="option-row">
+                <button type="button" class="btn-secondary btn-sm" data-timer-preset="30">30s</button>
+                <button type="button" class="btn-secondary btn-sm" data-timer-preset="60">1m</button>
+                <button type="button" class="btn-secondary btn-sm" data-timer-preset="180">3m</button>
+                <button type="button" class="btn-secondary btn-sm" data-timer-preset="300">5m</button>
+                <button type="button" class="btn-secondary btn-sm" data-timer-preset="600">10m</button>
+                <label class="inline-field">
+                  <input type="number" id="timer-min" class="num-input" min="0" max="999" value="1" aria-label="Minutes" />
+                  <span class="hint">m</span>
+                  <input type="number" id="timer-sec" class="num-input" min="0" max="59" value="0" aria-label="Seconds" />
+                  <span class="hint">s</span>
+                </label>
+                <button type="button" id="timer-apply-btn" class="btn-secondary btn-sm">Set</button>
+              </div>
+
+              <div id="chess-padding-row" class="option-row is-hidden">
+                <span class="label">Start / Turn Padding</span>
+                <div class="pill-group" role="group" aria-label="Chess clock padding">
+                  <button type="button" class="pill-btn is-active" data-chess-pad="0">0s</button>
+                  <button type="button" class="pill-btn" data-chess-pad="3">+3s</button>
+                  <button type="button" class="pill-btn" data-chess-pad="5">+5s</button>
+                  <button type="button" class="pill-btn" data-chess-pad="10">+10s</button>
+                </div>
+              </div>
+
+              <div id="timer-single-wrap" class="timer-display-wrap">
+                <div id="timer-display" class="timer-display">01:00</div>
+              </div>
+
+              <div id="timer-chess-wrap" class="chess-clock-grid is-hidden">
+                <div id="chess-p1-pad" class="chess-pad">
+                  <span class="label">Player 1</span>
+                  <span id="chess-p1-time" class="chess-time">05:00</span>
+                  <span id="chess-p1-status" class="hint">Ready</span>
+                </div>
+                <div id="chess-p2-pad" class="chess-pad">
+                  <span class="label">Player 2</span>
+                  <span id="chess-p2-time" class="chess-time">05:00</span>
+                  <span id="chess-p2-status" class="hint">Waiting</span>
+                </div>
+              </div>
+
+              <div class="stage-actions" style="max-width:520px">
+                <button type="button" id="timer-reset-btn" class="btn-secondary">Reset</button>
+                <button type="button" id="timer-start-btn" class="btn-primary">Start</button>
+                <button type="button" id="chess-switch-btn" class="btn-primary is-hidden">Switch Turn (Space)</button>
+              </div>
+              <p id="chess-hint" class="hint is-hidden">Press Space to start or switch turns · Press P to pause/resume</p>
+            </div>
+
+            <div id="host-view-scoreboard" class="host-subpanel is-hidden">
+              <div class="option-row" style="width:100%;justify-content:space-between">
+                <div class="inline-field">
+                  <input type="text" id="score-add-input" class="expr-input" placeholder="Player or Team" spellcheck="false" />
+                  <button type="button" id="score-add-btn" class="btn-primary btn-sm">+ Add</button>
+                </div>
+                <div class="pool-header-actions">
+                  <button type="button" id="score-sync-teams-btn" class="btn-secondary btn-sm">Sync Teams</button>
+                  <button type="button" id="score-sync-raffle-btn" class="btn-secondary btn-sm">Sync Raffle</button>
+                  <button type="button" id="score-reset-btn" class="btn-secondary btn-sm" disabled>Reset Scores</button>
+                  <button type="button" id="score-copy-btn" class="btn-secondary btn-sm" disabled>Copy Standings</button>
+                </div>
+              </div>
+
+              <div id="score-grid" class="score-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             SCREEN 7: CARDS & PARTY (CARD DECK & SECRET ROLES)
+             ==================================================================== -->
+        <section id="panel-party" class="tool-panel" aria-label="Cards and Party">
+          <div class="card stage-card">
+            <div class="sub-tabs" role="tablist" aria-label="Party tool">
+              <button type="button" class="sub-tab is-active" data-party-view="deck" role="tab" aria-selected="true">Card Deck</button>
+              <button type="button" class="sub-tab" data-party-view="roles" role="tab" aria-selected="false">Secret Roles</button>
+            </div>
+
+            <div id="party-view-deck" class="host-subpanel">
+              <div class="option-row">
+                <div class="pill-group" role="group" aria-label="Deck type">
+                  <button type="button" class="pill-btn is-active" data-deck-mode="standard">52-Card Deck</button>
+                  <button type="button" class="pill-btn" data-deck-mode="prompts">Custom Prompts</button>
+                </div>
+                <span id="deck-remaining" class="badge">52 / 52 left</span>
+              </div>
+
+              <div id="deck-standard-controls" class="option-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="deck-jokers-toggle" />
+                  <span>Include 2 Jokers</span>
+                </label>
+                <div class="inline-field">
+                  <span class="label">Draw</span>
+                  <div class="pill-group">
+                    <button type="button" class="pill-btn is-active" data-deck-qty="1">1</button>
+                    <button type="button" class="pill-btn" data-deck-qty="2">2</button>
+                    <button type="button" class="pill-btn" data-deck-qty="3">3</button>
+                    <button type="button" class="pill-btn" data-deck-qty="5">5</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="deck-prompt-controls" class="field is-hidden" style="width:100%">
+                <div class="pool-header">
+                  <label class="label" for="deck-prompt-input">Prompts / Questions</label>
+                  <div class="pool-header-actions">
+                    <button type="button" id="deck-sample-btn" class="btn-secondary btn-sm">Load Sample</button>
+                    <button type="button" id="deck-import-raffle-btn" class="btn-secondary btn-sm">Import Raffle Pool</button>
+                  </div>
+                </div>
+                <textarea id="deck-prompt-input" class="textarea" placeholder="Paste comma- or newline-separated questions, dares, or prompts" spellcheck="false"></textarea>
+              </div>
+
+              <div id="deck-tray" class="deck-tray"></div>
+
+              <div class="stage-actions">
+                <button type="button" id="deck-shuffle-btn" class="btn-secondary">Reshuffle</button>
+                <button type="button" id="deck-draw-btn" class="btn-primary">Draw Card</button>
+              </div>
+            </div>
+
+            <div id="party-view-roles" class="host-subpanel is-hidden">
+              <div class="roles-setup-grid">
+                <div class="field">
+                  <div class="pool-header">
+                    <label class="label" for="roles-input">Players</label>
+                    <button type="button" id="roles-sync-raffle-btn" class="btn-secondary btn-sm">Sync Raffle Pool</button>
+                  </div>
+                  <textarea id="roles-input" class="textarea" placeholder="Paste comma- or newline-separated player names" spellcheck="false"></textarea>
+                </div>
+
+                <div class="raffle-inputs">
+                  <label class="inline-field">
+                    <span class="label">Impostors</span>
+                    <input type="number" id="roles-impostor-count" class="num-input" min="1" max="10" value="1" />
+                  </label>
+
+                  <div class="field">
+                    <label class="label" for="roles-secret-word">Crewmate Word / Location</label>
+                    <div class="inline-field">
+                      <input type="text" id="roles-secret-word" class="text-input" placeholder="e.g. Coffee Shop" spellcheck="false" />
+                      <button type="button" id="roles-random-word-btn" class="btn-secondary btn-sm">Random</button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="roles-impostor-word">Impostor Word (Optional)</label>
+                    <input type="text" id="roles-impostor-word" class="text-input" placeholder="e.g. Tea House (or leave blank)" spellcheck="false" />
+                  </div>
+
+                  <button type="button" id="roles-deal-btn" class="btn-primary" disabled>Deal Roles</button>
+                </div>
+              </div>
+
+              <div id="roles-grid" class="roles-grid"></div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <!-- ====================================================================
@@ -552,7 +736,7 @@
       </aside>
     </div>
 
-    <footer class="footer-hint">Shortcuts: 1–5 switch tabs · Space run primary action · F stage mode</footer>
+    <footer class="footer-hint">Shortcuts: 1–7 switch tabs · Space run primary / switch turn · P pause timer · F stage mode</footer>
   </div>
 
   <!-- ======================================================================

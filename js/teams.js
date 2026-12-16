@@ -410,6 +410,8 @@ window.createTeamsTool = function createTeamsTool(ctxApp) {
     updateUI,
     refreshRaffleImportButton,
     hasTeams: () => currentTeams.length > 0,
+    getTeamNamesList: () => currentTeams.map((t) => t.name),
+    getTeamScores: () => tournament.getTeamScores(),
     copyTeams: copyTeamsToClipboard,
     loadFromRaffle(names, openTournament) {
       teamsInput.value = names.join("\n");

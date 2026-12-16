@@ -1940,3 +1940,269 @@ body.is-stage-mode .wheel-wrapper {
   position: sticky;
   top: 0;
 }
+
+
+/* ==========================================================================
+   HOST TOOLS (TIMER / CHESS CLOCK & LIVE SCOREBOARD)
+   ========================================================================== */
+.host-subpanel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.15rem;
+}
+
+.timer-display-wrap {
+  padding: 1rem 0;
+}
+
+.timer-display {
+  font-size: clamp(4rem, 10vw, 6.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  padding: 1.25rem 2.75rem;
+  background-color: var(--surface-inner);
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.timer-display.is-alarm {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: pulse-crimson 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes pulse-crimson {
+  from {
+    background-color: var(--surface-inner);
+  }
+  to {
+    background-color: var(--accent-soft);
+  }
+}
+
+.chess-clock-grid {
+  width: 100%;
+  max-width: 680px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.chess-pad {
+  padding: 2rem 1.25rem;
+  background-color: var(--surface-inner);
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+}
+
+.chess-pad.is-active-turn {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.chess-pad.is-alarm {
+  border-color: var(--accent);
+  animation: pulse-crimson 0.9s ease-in-out infinite alternate;
+}
+
+.chess-time {
+  font-size: clamp(3rem, 6.5vw, 4.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.score-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.75rem;
+}
+
+.score-card {
+  background-color: var(--surface-inner);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.score-card.is-leader {
+  border-color: var(--accent);
+}
+
+.score-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.score-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+}
+
+.score-btns {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   CARDS & PARTY (PLAYING CARDS, PROMPTS & SECRET ROLES)
+   ========================================================================== */
+.deck-tray {
+  width: 100%;
+  min-height: 155px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.playing-card {
+  width: 96px;
+  height: 138px;
+  background-color: var(--surface-inner);
+  border: 2px solid var(--text);
+  border-radius: 8px;
+  padding: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--text);
+  font-weight: 800;
+  user-select: none;
+}
+
+.playing-card.is-red {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.card-corner {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.card-corner-bot {
+  align-self: flex-end;
+  transform: rotate(180deg);
+}
+
+.card-center {
+  font-size: 2.1rem;
+  text-align: center;
+  line-height: 1;
+}
+
+.prompt-card {
+  width: 100%;
+  max-width: 420px;
+  min-height: 138px;
+  padding: 1.25rem;
+  background-color: var(--surface-inner);
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.roles-setup-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .roles-setup-grid {
+    grid-template-columns: 1fr 260px;
+  }
+}
+
+.roles-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.75rem;
+}
+
+.role-card {
+  background-color: var(--surface-inner);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+
+.role-card.is-locked {
+  opacity: 0.55;
+}
+
+.role-player-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.role-reveal {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.65rem;
+  border-radius: 5px;
+}
+
+.role-reveal.is-crew {
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.role-reveal.is-impostor {
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.role-secret-word {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}

@@ -7,6 +7,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     easeOutQuart,
     wrapIndex,
     parseInput,
+    parseWeightedInput,
     getSliceColors,
     getContrastTextColor,
     formatPct
@@ -64,6 +65,23 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     return entries.filter((e) => !e.paused);
   }
 
+  function getTotalWeight(list) {
+    return list.reduce((sum, e) => sum + (e.weight || 1), 0);
+  }
+
+  function pickWeightedIndex(list) {
+    const total = getTotalWeight(list);
+    if (total <= 0) return 0;
+    const allInts = list.every((e) => Number.isInteger(e.weight || 1));
+    let target = allInts ? randInt(0, total - 1) + 0.5 : secureRandom() * total;
+    let acc = 0;
+    for (let i = 0; i < list.length; i++) {
+      acc += list[i].weight || 1;
+      if (target < acc) return i;
+    }
+    return list.length - 1;
+  }
+
   function resizeWheel() {
     const size = wheelWrapper.clientWidth;
     if (size <= 0) return;
@@ -101,12 +119,15 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     }
 
     const count = active.length;
-    const sliceAngle = (Math.PI * 2) / count;
+    const totalWeight = getTotalWeight(active);
     const colors = getSliceColors(count);
+    let angleCursor = wheelRotation;
 
     for (let i = 0; i < count; i++) {
-      const startAngle = wheelRotation + i * sliceAngle;
+      const sliceAngle = (Math.PI * 2) * ((active[i].weight || 1) / totalWeight);
+      const startAngle = angleCursor;
       const endAngle = startAngle + sliceAngle;
+      angleCursor = endAngle;
 
       wheelCtx.beginPath();
       wheelCtx.moveTo(cx, cy);
@@ -121,7 +142,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
         wheelCtx.stroke();
       }
 
-      if (count <= 72) {
+      if (count <= 72 && sliceAngle > 0.045) {
         wheelCtx.save();
         wheelCtx.translate(cx, cy);
         wheelCtx.rotate(startAngle + sliceAngle / 2);
@@ -220,6 +241,46 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
 
       const actions = document.createElement("div");
       actions.className = "pool-item-actions";
+
+      if (item.weight > 1) {
+        const wBadge = document.createElement("span");
+        wBadge.className = "badge";
+        wBadge.textContent = `${item.weight}x`;
+        actions.appendChild(wBadge);
+      }
+
+      const wDecBtn = document.createElement("button");
+      wDecBtn.type = "button";
+      wDecBtn.className = "pool-action-btn";
+      wDecBtn.textContent = "−";
+      wDecBtn.title = "Decrease weight";
+      wDecBtn.disabled = busy || item.weight <= 1;
+      wDecBtn.addEventListener("click", () => {
+        if (ctxApp.isBusy() || item.weight <= 1) return;
+        item.weight = Math.max(1, item.weight - 1);
+        wheelRotation = 0;
+        drawWheel();
+        renderPool();
+        ctxApp.refreshFairness();
+      });
+
+      const wIncBtn = document.createElement("button");
+      wIncBtn.type = "button";
+      wIncBtn.className = "pool-action-btn";
+      wIncBtn.textContent = "+";
+      wIncBtn.title = "Increase weight";
+      wIncBtn.disabled = busy;
+      wIncBtn.addEventListener("click", () => {
+        if (ctxApp.isBusy()) return;
+        item.weight = (item.weight || 1) + 1;
+        wheelRotation = 0;
+        drawWheel();
+        renderPool();
+        ctxApp.refreshFairness();
+      });
+
+      actions.appendChild(wDecBtn);
+      actions.appendChild(wIncBtn);
 
       const pauseBtn = document.createElement("button");
       pauseBtn.type = "button";
@@ -330,8 +391,8 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function syncFromInput() {
-    const parsed = parseInput(entriesInput.value);
-    entries = parsed.map((name) => ({ name, paused: false }));
+    const parsed = parseWeightedInput(entriesInput.value);
+    entries = parsed.map((item) => ({ name: item.name, weight: item.weight, paused: false }));
     inputDirty = false;
     wheelRotation = 0;
     slotIndex = 0;
@@ -390,10 +451,11 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     ctxApp.refreshFairness();
   }
 
-  function finishDraw(pickedEntries, poolSizeBefore) {
+  function finishDraw(pickedEntries, totalWeightBefore) {
     const names = pickedEntries.map((e) => e.name);
     const display = names.join(", ");
-    const odds = formatPct(1, poolSizeBefore);
+    const w = pickedEntries[0] ? pickedEntries[0].weight || 1 : 1;
+    const odds = formatPct(w, totalWeightBefore);
 
     names.forEach((n) => {
       observedRaffleCounts.set(n, (observedRaffleCounts.get(n) || 0) + 1);
@@ -420,7 +482,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
       "raffle",
       "Raffle",
       display,
-      `${remaining} active · ${odds} each`
+      `${remaining} active · ${w} of ${totalWeightBefore} (${odds})`
     );
     Sound.chime();
     ctxApp.setBusy(false);
@@ -429,10 +491,16 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   function spinWheelTo(activeIndex, onDone, isMulti) {
     const active = getActiveEntries();
     const count = active.length;
-    const sliceAngle = (Math.PI * 2) / count;
-    const offset = (0.15 + secureRandom() * 0.7) * sliceAngle;
-    const desiredMod = -Math.PI / 2 - (activeIndex * sliceAngle + offset);
+    const totalWeight = getTotalWeight(active);
+    let sliceStart = 0;
+    for (let i = 0; i < activeIndex; i++) {
+      sliceStart += (Math.PI * 2) * ((active[i].weight || 1) / totalWeight);
+    }
+    const sliceSpan = (Math.PI * 2) * ((active[activeIndex].weight || 1) / totalWeight);
+    const offset = (0.15 + secureRandom() * 0.7) * sliceSpan;
+    const desiredMod = -Math.PI / 2 - (sliceStart + offset);
     const twoPi = Math.PI * 2;
+    const avgSliceAngle = twoPi / count;
     const currentMod = ((wheelRotation % twoPi) + twoPi) % twoPi;
     const targetMod = ((desiredMod % twoPi) + twoPi) % twoPi;
     let deltaMod = targetMod - currentMod;
@@ -452,7 +520,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
       wheelRotation = startRot + totalDelta * eased;
       drawWheel();
 
-      const currentSlice = Math.floor(wheelRotation / sliceAngle);
+      const currentSlice = Math.floor(wheelRotation / avgSliceAngle);
       if (currentSlice !== lastSliceTick) {
         lastSliceTick = currentSlice;
         Sound.tick();
@@ -537,15 +605,15 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     winnerBannerLabel.textContent = "Selected Winner";
 
     if (k === 1) {
-      const poolSizeBefore = active.length;
-      const winnerIdx = randInt(0, active.length - 1);
+      const totalWeightBefore = getTotalWeight(active);
+      const winnerIdx = pickWeightedIndex(active);
       const picked = [active[winnerIdx]];
       if (mode === "wheel") {
-        spinWheelTo(winnerIdx, () => finishDraw(picked, poolSizeBefore), false);
+        spinWheelTo(winnerIdx, () => finishDraw(picked, totalWeightBefore), false);
       } else if (mode === "slot") {
-        spinSlotTo(winnerIdx, () => finishDraw(picked, poolSizeBefore), false);
+        spinSlotTo(winnerIdx, () => finishDraw(picked, totalWeightBefore), false);
       } else {
-        drawCardTo(picked[0].name, () => finishDraw(picked, poolSizeBefore));
+        drawCardTo(picked[0].name, () => finishDraw(picked, totalWeightBefore));
       }
       return;
     }
@@ -568,8 +636,8 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
         return;
       }
 
-      const poolSizeBefore = eligible.length;
-      const chosen = eligible[randInt(0, eligible.length - 1)];
+      const totalWeightBefore = getTotalWeight(eligible);
+      const chosen = eligible[pickWeightedIndex(eligible)];
       const activeIdx = currentActive.indexOf(chosen);
 
       function onLand() {
@@ -585,11 +653,12 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
           eliminateWinners([chosen]);
         }
 
+        const w = chosen.weight || 1;
         ctxApp.addHistory(
           "raffle",
           "Raffle",
           chosen.name,
-          `Draw ${stepNum}/${k} · ${getActiveEntries().length} active · ${formatPct(1, poolSizeBefore)}`
+          `Draw ${stepNum}/${k} · ${getActiveEntries().length} active · ${w} of ${totalWeightBefore} (${formatPct(w, totalWeightBefore)})`
         );
         Sound.chime();
 
@@ -789,43 +858,53 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
       updateUI();
     },
     getFairnessStats() {
-      const active = getActiveEntries().length;
+      const active = getActiveEntries();
       const total = entries.length;
+      const totalWeight = getTotalWeight(active);
+      const isWeighted = active.some((e) => (e.weight || 1) !== 1);
       return [
         { label: "RNG Source", value: "crypto.getRandomValues()" },
-        { label: "Active / Total Pool", value: `${active} / ${total}` },
-        { label: "Odds per Active Entry", value: active > 0 ? `1 of ${active} (${formatPct(1, active)})` : "—" }
+        { label: "Active / Total Pool", value: `${active.length} / ${total}` },
+        {
+          label: isWeighted ? "Total Active Weight" : "Odds per Active Entry",
+          value:
+            active.length === 0
+              ? "—"
+              : isWeighted
+              ? `${totalWeight} (weighted)`
+              : `1 of ${active.length} (${formatPct(1, active.length)})`
+        }
       ];
     },
     getDistributionData(simCount) {
       const active = getActiveEntries();
       if (active.length === 0 || active.length > 30) return null;
-      const names = active.map((e) => e.name);
+      const totalWeight = getTotalWeight(active);
       const counts = new Map();
       if (simCount) {
         for (let i = 0; i < simCount; i++) {
-          const pick = names[randInt(0, names.length - 1)];
+          const pick = active[pickWeightedIndex(active)].name;
           counts.set(pick, (counts.get(pick) || 0) + 1);
         }
       } else {
-        names.forEach((n) => counts.set(n, observedRaffleCounts.get(n) || 0));
+        active.forEach((e) => counts.set(e.name, observedRaffleCounts.get(e.name) || 0));
       }
       const totalObs = Array.from(counts.values()).reduce((a, b) => a + b, 0);
-      const expPct = formatPct(1, names.length);
-      return names.map((n) => {
-        const obs = counts.get(n) || 0;
+      return active.map((e) => {
+        const obs = counts.get(e.name) || 0;
+        const w = e.weight || 1;
         return {
-          label: n,
+          label: w > 1 ? `${e.name} (${w}x)` : e.name,
           obs,
           obsPct: totalObs > 0 ? formatPct(obs, totalObs) : "0.00%",
-          expPct
+          expPct: formatPct(w, totalWeight)
         };
       });
     },
     exportState() {
       return {
         rawInput: entriesInput.value,
-        entries: entries.map((e) => ({ name: e.name, paused: e.paused }))
+        entries: entries.map((e) => ({ name: e.name, weight: e.weight || 1, paused: e.paused }))
       };
     },
     importState(data) {
@@ -835,7 +914,9 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
       }
       if (Array.isArray(data.entries)) {
         entries = data.entries.map((e) =>
-          typeof e === "string" ? { name: e, paused: false } : { name: String(e.name), paused: Boolean(e.paused) }
+          typeof e === "string"
+            ? { name: e, weight: 1, paused: false }
+            : { name: String(e.name), weight: Math.max(0.1, Number(e.weight) || 1), paused: Boolean(e.paused) }
         );
         inputDirty = false;
       } else {

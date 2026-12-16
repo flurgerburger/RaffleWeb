@@ -69,6 +69,32 @@ window.CoinFlipUtils = (function () {
       .filter((item) => item.length > 0);
   }
 
+  function parseWeightedInput(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (/^\d+$/.test(trimmed)) {
+      const n = parseInt(trimmed, 10);
+      if (n <= 0) return [];
+      const list = [];
+      for (let i = 1; i <= n; i++) list.push({ name: String(i), weight: 1 });
+      return list;
+    }
+    return trimmed
+      .split(/[,\r\n]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .map((item) => {
+        const match = item.match(/^(.+?)\s*[:*]\s*(\d+(?:\.\d+)?)$/);
+        if (match) {
+          const w = parseFloat(match[2]);
+          if (w > 0) {
+            return { name: match[1].trim(), weight: w };
+          }
+        }
+        return { name: item, weight: 1 };
+      });
+  }
+
   function getSliceColors(count) {
     const colors = [];
     const len = SLICE_PALETTE.length;
@@ -100,6 +126,7 @@ window.CoinFlipUtils = (function () {
     easeOutQuart,
     wrapIndex,
     parseInput,
+    parseWeightedInput,
     getSliceColors,
     getContrastTextColor,
     formatPct
