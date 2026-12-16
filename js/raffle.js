@@ -15,6 +15,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   const Sound = window.CoinFlipSound;
 
   const entriesInput = document.getElementById("entries-input");
+  const populateBtn = document.getElementById("raffle-populate-btn");
   const clearInputBtn = document.getElementById("raffle-clear-input-btn");
   const poolCount = document.getElementById("pool-count");
   const poolShuffleBtn = document.getElementById("pool-shuffle-btn");
@@ -339,6 +340,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     raffleSpinBtn.disabled = !canSpin || busy;
     raffleSpinBtn.textContent = mode === "card" ? "Draw" : "Spin";
     raffleResetBtn.disabled = !hasAnything || busy;
+    populateBtn.disabled = !hasPending || busy;
     clearInputBtn.disabled = !hasAnything || busy;
     poolShuffleBtn.disabled = entries.length < 2 || busy;
     sendToBtn.disabled = activeCount === 0 || busy;
@@ -369,13 +371,8 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function suspenseEase(t) {
-    // Phase 1 (0..0.60): fast spin covering 88% of distance; Phase 2 (0.60..1.0): tense slow-mo crawl over final 12%
-    if (t <= 0.6) {
-      const p = t / 0.6;
-      return 0.88 * (1 - Math.pow(1 - p, 2.5));
-    }
-    const p = (t - 0.6) / 0.4;
-    return 0.88 + 0.12 * (1 - Math.pow(1 - p, 2.2));
+    // Smooth, continuous deceleration with a long, tense slow-mo finish (no abrupt speed jumps)
+    return 1 - Math.pow(1 - t, 3);
   }
 
   function setMode(next) {
@@ -515,7 +512,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const startRot = wheelRotation;
     const totalDelta = extraSpins + deltaMod;
     const isSuspense = suspenseToggle.checked;
-    const duration = (isMulti ? 2300 : isSuspense ? 5100 : 3600) + randInt(0, 400);
+    const duration = (isMulti ? (isSuspense ? 4200 : 2300) : isSuspense ? 7600 : 3600) + randInt(0, 400);
     const startTime = performance.now();
     let lastSliceTick = -1;
 
@@ -554,7 +551,7 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
     const startIdx = slotIndex;
     const totalDelta = extraCycles + deltaMod;
     const isSuspense = suspenseToggle.checked;
-    const duration = (isMulti ? 2100 : isSuspense ? 4700 : 3200) + randInt(0, 400);
+    const duration = (isMulti ? (isSuspense ? 3800 : 2100) : isSuspense ? 7000 : 3200) + randInt(0, 400);
     const startTime = performance.now();
     let lastRowTick = -1;
 
@@ -703,6 +700,12 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
 
   raffleResetBtn.addEventListener("click", resetAll);
   clearInputBtn.addEventListener("click", resetAll);
+  populateBtn.addEventListener("click", () => {
+    if (!ctxApp.isBusy()) {
+      syncFromInput();
+      Sound.tick();
+    }
+  });
 
   poolShuffleBtn.addEventListener("click", () => {
     if (ctxApp.isBusy() || entries.length < 2) return;
