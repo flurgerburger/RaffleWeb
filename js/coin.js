@@ -78,21 +78,23 @@ window.createCoinTool = function createCoinTool(ctxApp) {
     const qtyToRender = seriesTarget > 1 ? 1 : coinQty;
     coinsTray.innerHTML = "";
     for (let i = 0; i < qtyToRender; i++) {
-      const side = results ? results[i] : i % 2 === 0 ? "A" : "B";
-      const label = side === "A" ? a : b;
       const div = document.createElement("div");
-      div.className =
-        "coin " +
-        (side === "A" ? "is-heads" : "is-tails") +
-        (flipping ? " is-flipping" : "");
-
       const face = document.createElement("span");
       face.className = "coin-face";
-      face.textContent = getShortFace(label);
-
       const sub = document.createElement("span");
       sub.className = "coin-sub";
-      sub.textContent = label;
+
+      if (flipping) {
+        div.className = "coin is-tossing";
+        face.textContent = "?";
+        sub.textContent = "TOSSING";
+      } else {
+        const side = results ? results[i] : i % 2 === 0 ? "A" : "B";
+        const label = side === "A" ? a : b;
+        div.className = "coin " + (side === "A" ? "is-heads" : "is-tails");
+        face.textContent = getShortFace(label);
+        sub.textContent = label;
+      }
 
       div.appendChild(face);
       div.appendChild(sub);
@@ -243,7 +245,7 @@ window.createCoinTool = function createCoinTool(ctxApp) {
       );
       Sound.chime();
       ctxApp.setBusy(false);
-    }, 420);
+    }, 620);
   });
 
   function updateUI() {

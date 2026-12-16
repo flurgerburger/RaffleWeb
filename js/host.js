@@ -27,6 +27,8 @@ window.createHostTool = function createHostTool(ctxApp) {
   const chessSwitchBtn = document.getElementById("chess-switch-btn");
   const chessHint = document.getElementById("chess-hint");
   const timerStartBtn = document.getElementById("timer-start-btn");
+  const timerFlagBtn = document.getElementById("timer-flag-btn");
+  const stopwatchLapsEl = document.getElementById("stopwatch-laps");
   const timerResetBtn = document.getElementById("timer-reset-btn");
 
   // Scoreboard elements
@@ -49,6 +51,7 @@ window.createHostTool = function createHostTool(ctxApp) {
   let countdownDurationMs = 60000;
   let countdownMs = 60000;
   let stopwatchMs = 0;
+  const stopwatchLaps = [];
   let chessP1Ms = 300000;
   let chessP2Ms = 300000;
   let chessPadSec = 0;
@@ -76,8 +79,12 @@ window.createHostTool = function createHostTool(ctxApp) {
     chessP2Pad.classList.remove("is-alarm", "is-active-turn");
 
     const isChess = timerMode === "chess";
+    const isStopwatch = timerMode === "stopwatch";
     chessSwitchBtn.classList.toggle("is-hidden", !isChess);
     chessHint.classList.toggle("is-hidden", !isChess);
+    timerFlagBtn.classList.toggle("is-hidden", !isStopwatch);
+    stopwatchLapsEl.classList.toggle("is-hidden", !isStopwatch || stopwatchLaps.length === 0);
+    timerFlagBtn.disabled = stopwatchMs <= 0 && !running;
 
     if (timerMode === "countdown") {
       timerDisplay.textContent = formatMs(countdownMs);
@@ -175,10 +182,23 @@ window.createHostTool = function createHostTool(ctxApp) {
     }, 100);
   }
 
+  function renderLaps() {
+    stopwatchLapsEl.innerHTML = "";
+    stopwatchLapsEl.classList.toggle("is-hidden", timerMode !== "stopwatch" || stopwatchLaps.length === 0);
+    stopwatchLaps.forEach((lap) => {
+      const li = document.createElement("li");
+      li.className = "stopwatch-lap-item";
+      li.innerHTML = `<span class="hint">Flag #${lap.num}</span><strong>${formatStopwatchMs(lap.totalMs)}</strong><span class="hint">+${formatStopwatchMs(lap.splitMs)}</span>`;
+      stopwatchLapsEl.appendChild(li);
+    });
+  }
+
   function resetTimer() {
     stopTimer();
     countdownMs = countdownDurationMs;
     stopwatchMs = 0;
+    stopwatchLaps.length = 0;
+    renderLaps();
     chessP1Ms = countdownDurationMs + chessPadSec * 1000;
     chessP2Ms = countdownDurationMs + chessPadSec * 1000;
     chessActivePlayer = 1;
@@ -257,6 +277,18 @@ window.createHostTool = function createHostTool(ctxApp) {
       renderTimer();
     }
   }
+
+  timerFlagBtn.addEventListener("click", () => {
+    if (timerMode !== "stopwatch") return;
+    const prevTotal = stopwatchLaps.length > 0 ? stopwatchLaps[0].totalMs : 0;
+    stopwatchLaps.unshift({
+      num: stopwatchLaps.length + 1,
+      totalMs: stopwatchMs,
+      splitMs: Math.max(0, stopwatchMs - prevTotal)
+    });
+    Sound.tick();
+    renderLaps();
+  });
 
   chessSwitchBtn.addEventListener("click", switchChessTurn);
   timerStartBtn.addEventListener("click", startTimer);

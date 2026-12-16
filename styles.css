@@ -758,8 +758,45 @@ canvas {
   color: var(--text);
 }
 
-.coin.is-flipping {
-  transform: rotateY(720deg) scale(1.06);
+.coin.is-tossing {
+  border-color: var(--accent);
+  background-color: var(--surface-inner);
+  animation: coin-toss 0.62s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes coin-toss {
+  0% {
+    transform: translateY(0) rotateX(0deg) scale(1);
+  }
+  45% {
+    transform: translateY(-48px) rotateX(540deg) scale(1.12);
+  }
+  100% {
+    transform: translateY(0) rotateX(1080deg) scale(1);
+  }
+}
+
+.stopwatch-laps {
+  width: 100%;
+  max-width: 440px;
+  list-style: none;
+  max-height: 165px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stopwatch-lap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.7rem;
+  background-color: var(--surface-inner);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .coin-faces-config {

@@ -578,9 +578,11 @@
 
               <div class="stage-actions" style="max-width:520px">
                 <button type="button" id="timer-reset-btn" class="btn-secondary">Reset</button>
+                <button type="button" id="timer-flag-btn" class="btn-secondary is-hidden">⚑ Flag Lap</button>
                 <button type="button" id="timer-start-btn" class="btn-primary">Start</button>
                 <button type="button" id="chess-switch-btn" class="btn-primary is-hidden">Switch Turn (Space)</button>
               </div>
+              <ul id="stopwatch-laps" class="stopwatch-laps is-hidden" aria-label="Stopwatch flags"></ul>
               <p id="chess-hint" class="hint is-hidden">Press Space to start or switch turns · Press P to pause/resume</p>
             </div>
 
@@ -641,12 +643,18 @@
               <div id="deck-prompt-controls" class="field is-hidden" style="width:100%">
                 <div class="pool-header">
                   <label class="label" for="deck-prompt-input">Prompts / Questions</label>
-                  <div class="pool-header-actions">
-                    <button type="button" id="deck-sample-btn" class="btn-secondary btn-sm">Load Sample</button>
-                    <button type="button" id="deck-import-raffle-btn" class="btn-secondary btn-sm">Import Raffle Pool</button>
-                  </div>
+                  <button type="button" id="deck-import-raffle-btn" class="btn-secondary btn-sm">Import Raffle Pool</button>
                 </div>
                 <textarea id="deck-prompt-input" class="textarea" placeholder="Paste comma- or newline-separated questions, dares, or prompts" spellcheck="false"></textarea>
+                <details class="hint">
+                  <summary style="cursor:pointer">Sample prompts (reference basis)</summary>
+                  <p style="margin-top:0.35rem;line-height:1.5">
+                    What is your most-used emoji and why?<br />
+                    Share an unpopular food opinion.<br />
+                    What skill would you learn overnight if you could?<br />
+                    What movie can you quote word-for-word?
+                  </p>
+                </details>
               </div>
 
               <div id="deck-tray" class="deck-tray"></div>

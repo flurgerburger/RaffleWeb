@@ -111,7 +111,6 @@ window.createPartyTool = function createPartyTool(ctxApp) {
   const deckJokersCheck = document.getElementById("deck-jokers-toggle");
   const deckDrawQtyBtns = document.querySelectorAll("[data-deck-qty]");
   const deckPromptInput = document.getElementById("deck-prompt-input");
-  const deckSampleBtn = document.getElementById("deck-sample-btn");
   const deckImportRaffleBtn = document.getElementById("deck-import-raffle-btn");
   const deckRemainingEl = document.getElementById("deck-remaining");
   const deckTray = document.getElementById("deck-tray");
@@ -231,12 +230,6 @@ window.createPartyTool = function createPartyTool(ctxApp) {
 
   deckPromptInput.addEventListener("input", () => {
     if (deckMode === "prompts") resetDeck();
-  });
-
-  deckSampleBtn.addEventListener("click", () => {
-    deckPromptInput.value = SAMPLE_PROMPTS.join("\n");
-    resetDeck();
-    Sound.tick();
   });
 
   deckImportRaffleBtn.addEventListener("click", () => {

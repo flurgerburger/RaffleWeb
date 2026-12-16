@@ -369,8 +369,13 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function suspenseEase(t) {
-    // Dramatic slow-mo crawl in the final ~30% of progress
-    return 1 - Math.pow(1 - t, 6);
+    // Phase 1 (0..0.60): fast spin covering 88% of distance; Phase 2 (0.60..1.0): tense slow-mo crawl over final 12%
+    if (t <= 0.6) {
+      const p = t / 0.6;
+      return 0.88 * (1 - Math.pow(1 - p, 2.5));
+    }
+    const p = (t - 0.6) / 0.4;
+    return 0.88 + 0.12 * (1 - Math.pow(1 - p, 2.2));
   }
 
   function setMode(next) {
@@ -577,14 +582,15 @@ window.createRaffleTool = function createRaffleTool(ctxApp) {
   }
 
   function drawCardTo(label, onDone) {
+    const isSuspense = suspenseToggle.checked;
     drawCard.classList.add("is-flipping");
-    drawCardValue.textContent = "Drawing...";
+    drawCardValue.textContent = isSuspense ? "Revealing..." : "Drawing...";
     Sound.flip();
     setTimeout(() => {
       drawCard.classList.remove("is-flipping");
       drawCardValue.textContent = label;
       onDone();
-    }, 260);
+    }, isSuspense ? 1050 : 260);
   }
 
   raffleSubTabs.forEach((btn) => {
